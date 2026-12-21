@@ -1,0 +1,4 @@
+interface:
+  display_name: "Kanadeus"
+  short_description: "Draw, rig or review a Kanadeus character"
+  default_prompt: "Use $kanadeus to complete the current assignment in my commission folder and show me the result."

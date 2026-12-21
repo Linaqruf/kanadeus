@@ -1,0 +1,64 @@
+Kanadeus v0.1 beta for Windows
+
+TRY THE OFFLINE LESSON
+1. Extract the ZIP into a folder you can write to.
+2. Open Studio.html in Chrome or Edge. Choose Learn with Kanade.
+3. After the knocks, pin an ear. Choose Keep note, then Return with
+   notes to compare the takes. No account or agent needed.
+
+BRING YOUR OWN PNG
+You need Node.js 24 with npm (https://nodejs.org/) and a coding agent
+that can see images, edit files and run commands on your PC.
+The first install can require internet access.
+
+Use art you can adapt and share. Agree on AI use and credit with the
+artist or client. Your agent can send files to its provider. Check
+privacy settings and fees. The time target does not cap charges.
+
+Choose a workspace before you load your PNG.
+
+  Studio.html            Import each drawing and rig yourself.
+  Start Kanadeus.cmd     The PC library collects them for you.
+                         Keep the launcher open.
+
+YOUR FIRST COMMISSION
+1. Choose a PNG. Describe one movement and one detail to keep.
+2. Start with Artist self-review and Match illustration. Redraw
+   paints new layers from scratch. Details can change.
+3. Choose Prepare brief. Follow the steps in your workspace.
+   Open Setup guide if you need help.
+4. Give the request to your agent. In the PC library, open a
+   preview to compare the work with your PNG. Previews appear
+   when the agent shares them. In Studio.html, import the take.
+   The PC clock counts time from agent start to pause or finish.
+   Agent time shows elapsed / target. To stop work or charges,
+   stop the agent in chat. Stop waiting only withdraws the request.
+
+REVIEW AND SAVE
+Choose Inspect rig to try a motion or pose the character with sliders.
+Back to desk restores your review. At rest, supported rigs blink,
+breathe and follow your cursor across the green stage. With reduced
+motion enabled, choose Idle motion to start.
+
+With Check with me, approve the drawing before rigging and the
+motion before delivery. Choose Request changes to leave feedback.
+
+Watch the moving rig. For changes, pause, pin a detail and choose
+Keep note. Choose Return with notes and give your agent the new
+request in the same work folder.
+
+Happy with the rig? Choose Accept & finish, then Export project.
+Save project file downloads your .kanadeus review. Back up the editable
+work folder separately. Choose New commission to start again or
+Reopen review to revisit the rig.
+
+The beta exports Iki models (.iki). It cannot export Cubism or
+VTube Studio models.
+
+TROUBLESHOOTING
+Browser stayed closed? Copy the address from the launcher.
+Lost connection? Restart the launcher and refresh the tab.
+Withdrew a request? Stop your agent in chat too.
+
+Kanadeus by Linaqruf. See LICENSE and NOTICE for the studio,
+IKI-LICENSE.txt for Iki and ARTWORK.md for Kanade and her lesson.

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src data:"
+    />
+    <title>Kanadeus · Motion review</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #372a32;
+        background: #f5f1ec;
+        font:
+          15px/1.4 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1600px;
+        margin: auto;
+        padding: 18px clamp(12px, 3vw, 52px);
+        display: grid;
+        grid-template-rows: auto auto minmax(290px, 1fr) auto auto;
+        gap: 12px;
+        height: 100svh;
+      }
+      header,
+      footer,
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      h1 {
+        font:
+          italic 30px Georgia,
+          serif;
+        letter-spacing: -0.7px;
+        margin: 0 auto 0 0;
+      }
+      h1 span {
+        font: 600 11px system-ui;
+        letter-spacing: 2px;
+        color: #864e52;
+        display: block;
+      }
+      button,
+      select {
+        font: inherit;
+        background: transparent;
+        color: inherit;
+        border: 1px solid #c4b6ac;
+        padding: 8px 12px;
+        border-radius: 8px;
+        cursor: pointer;
+        min-height: 42px;
+      }
+      button:hover,
+      select:hover {
+        background: #eae2db;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #bc633e;
+      }
+      #play {
+        background: #643142;
+        color: white;
+        min-width: 104px;
+        border-color: transparent;
+      }
+      p {
+        margin: 0;
+        color: #685961;
+      }
+      section {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1px;
+        background: #d5ccc2;
+        border: 1px solid #d5ccc2;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      figure {
+        display: grid;
+        grid-template-rows: 32px minmax(0, 1fr);
+        background: #fffdfa;
+        margin: 0;
+        min-width: 0;
+        min-height: 0;
+      }
+      figcaption {
+        text-align: center;
+        background: #ece5df;
+        padding: 5px;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      figure + figure figcaption {
+        background: #dcebe6;
+        color: #20544f;
+      }
+      figure canvas {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        min-height: 0;
+        min-width: 0;
+        place-self: center;
+      }
+      #size {
+        font-size: 13px;
+        color: #685961;
+        font-variant-numeric: tabular-nums;
+      }
+      .dark figure {
+        background: #20232f;
+      }
+      footer {
+        font-variant-numeric: tabular-nums;
+      }
+      input {
+        flex: 1;
+        min-width: 106px;
+        accent-color: #864e52;
+        cursor: pointer;
+      }
+      #progress {
+        min-width: 125px;
+        text-align: right;
+      }
+      @media (max-width: 720px) {
+        main {
+          gap: 8px;
+          padding: 10px;
+        }
+        header,
+        nav,
+        footer {
+          gap: 6px;
+        }
+        h1 {
+          font-size: 22px;
+        }
+        select,
+        button {
+          font-size: 14px;
+          padding: 6px 8px;
+        }
+        p {
+          font-size: 13px;
+        }
+        #scrub {
+          order: 4;
+          flex-basis: 100%;
+        }
+        #progress {
+          margin-left: auto;
+        }
+      }
+      body.blind section {
+        grid-template-columns: 1fr;
+      }
+      body.blind figure:first-child,
+      body.blind figcaption {
+        display: none;
+      }
+      body.blind figure {
+        grid-template-rows: minmax(0, 1fr);
+      }
+      #clip {
+        max-width: min(270px, 90vw);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1><span>KANADEUS</span>Motion review</h1>
+        <nav>
+          <select id="clip" aria-label="Performance"></select
+          ><select id="view" aria-label="Framing"></select>
+          <button id="reveal" hidden>Reveal direction</button><button id="paper">Dark background</button>
+        </nav>
+      </header>
+      <p id="direction">Loading the saved rig…</p>
+      <section>
+        <figure>
+          <figcaption>Physics off</figcaption>
+          <canvas data-physics="off"></canvas>
+        </figure>
+        <figure>
+          <figcaption>Physics on</figcaption>
+          <canvas data-physics="on"></canvas>
+        </figure>
+      </section>
+      <footer>
+        <button id="play" disabled>Play twice</button><button id="restart">Restart</button>
+        <input
+          id="scrub"
+          type="range"
+          min="0"
+          max="10"
+          step=".001"
+          value="0"
+          aria-label="Time in seconds"
+        />
+        <output id="time">0.00 s</output><span id="size"></span><span id="progress">1× · Ready</span>
+      </footer>
+      <p id="note">
+        The same primary motion drives both views. Watch where each attachment stops and when its free
+        end catches up.
+      </p>
+    </main>
+    <!--player-->
+  </body>
+</html>

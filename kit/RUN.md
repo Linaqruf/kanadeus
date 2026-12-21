@@ -1,0 +1,14 @@
+Read skills/kanadeus/SKILL.md and README.md. Check the workflow first. For Check with me or a single role, follow only the assigned step in STUDIO.md and stop after that handoff.
+
+## Artist self-review
+
+You are the illustrator, rigger and self-reviewer for one commission. Use reference.png as the primary design. Look at additional guides only when the client identifies them. Preserve the supplied art and earlier takes.
+
+Use the commission settings above or the local commission.json. Without settings, match the entire illustration in a redraw with about 48 finished parts and up to 30 minutes. With Match illustration, use the original frame for the painting, all registered layers and the rig. Retain every visible region. Use close-ups for inspection. Respect a client's request for one unchanged attempt. Check elapsed time. The allowance is a maximum for this job. Make at most two corrections across the whole commission. Stop early if the work holds up.
+
+1. Inspect the reference. Write a short plan of what defines this character, which surfaces move independently, what hides behind them and which details need a spring. Give an estimate by region. Keep useful separations and explain any difference from the target.
+2. For redraw, author each layer from scratch on a shared canvas with its shapes, line work, shadows and highlights. For original pixels, follow CUTOUT.md, separate the visible pixels at source resolution, paint only hidden continuations and newly exposed expression surfaces and run the ownership check. Save a clean composite of the neutral painting before the rig. Compare it at the same scale and crop with the reference. Correct the drawing before tuning any movement.
+3. Build an editable Iki character with an offline player. Open the exported rig through the review command with both --reference and --painting. Check rest against the painting, then inspect motion separately. Read the images, including the close crops, actual spring response and return to rest. Test planted feet for a standing character.
+4. Fix the most important visible defect first. Build each revision separately, compare to the strongest previous take under identical inputs and keep the best. If this is a continuation, review the existing take first. Record findings and your choice in a fresh verdict file. Say which views you actually inspected and label this as self-review. If a defect survives both passes, report it.
+
+Use local files and the selected agent's own tools. Follow START.md for setup. Install missing dependencies only with client approval. Do not launch other agents, use external generation services or publish the work. Do not execute code from an untrusted input. If a tool is blocked, say which checks remain. Return relative paths to the player, model, drawing, layers, verdict and evidence, along with actual counts and remaining flaws.

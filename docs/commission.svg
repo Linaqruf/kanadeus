@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="250" viewBox="0 0 840 250" role="img" aria-labelledby="flow-title">
+  <title id="flow-title">Send your PNG and brief from Kanadeus to your coding agent. Bring the layers and rig back to Kanadeus for review.</title>
+  <rect width="840" height="250" fill="#fbf7ec" rx="22"/>
+  <g stroke="#183e35" stroke-linejoin="round" stroke-linecap="round" stroke-width="4">
+    <!-- A pencil study on the left, the same eye with rig controls on the right. -->
+    <g transform="translate(138 106)">
+      <circle r="81" fill="#dfeadd" stroke="none"/>
+      <g transform="rotate(-7)">
+        <rect x="-61" y="-58" width="122" height="125" rx="7" fill="#afcbbb"/>
+        <rect x="-67" y="-65" width="122" height="125" rx="7" fill="#fffef9"/>
+        <path d="M-46 36H3m10 0h8" stroke="#8ca79b" stroke-width="3"/>
+        <path d="M-47-12Q-8-56 33-12Q-8 29-47-12Z" fill="#fff"/>
+        <circle cx="-7" cy="-12" r="15" fill="#ba4b24" stroke="none"/>
+        <path d="M-9-24Q-8-15 1-15Q-8-14-9-5Q-10-14-19-15Q-10-15-9-24" fill="#fff" stroke="none"/>
+        <path d="M-37 1l-5 7m15-2-3 8m15-5-1 8" stroke-width="3"/>
+      </g>
+      <g transform="translate(65 -9) rotate(31)">
+        <path d="M-11 30V-51q11-19 22 0v81L0 61Z" fill="#f7b76b"/>
+        <path d="M-11-38h22v-13q-11-19-22 0Z" fill="#cc5a2a"/>
+        <path d="M-11-29h22M-11 30h22"/>
+        <path d="M-4 49h8L0 61z" fill="#183e35"/>
+      </g>
+    </g>
+    <g transform="translate(702 103)">
+      <circle r="81" fill="#f5dec6" stroke="none"/>
+      <rect x="-79" y="-56" width="158" height="115" rx="10" fill="#fffef9"/>
+      <path d="M-79-32H79"/>
+      <path d="M-65-44h1m11 0h1m11 0h1" stroke="#b8461a" stroke-width="6"/>
+      <path d="M-54-13H54V39H-54Z" stroke="#759587" stroke-width="2.6" fill="none" stroke-dasharray="5 7"/>
+      <path d="M-43 13Q0-31 43 13Q0 57-43 13Z" fill="#fff"/>
+      <circle cy="13" r="16" fill="#ba4b24" stroke="none"/>
+      <path d="M-2 1Q-1 10 8 10Q-1 11-2 20Q-3 11-12 10Q-3 10-2 1" fill="#fff" stroke="none"/>
+      <g fill="#b1d6bc" stroke-width="3">
+        <circle cx="-54" cy="-13" r="6"/><circle cx="54" cy="-13" r="6"/>
+        <circle cx="-54" cy="39" r="6"/><circle cx="54" cy="39" r="6"/>
+      </g>
+      <circle cx="70" cy="51" r="24" fill="#183e35" stroke="#fbf7ec"/>
+      <path d="M64 40l17 11-17 11Z" fill="#fffef9" stroke="none"/>
+    </g>
+    <g fill="none" stroke-width="5">
+      <path d="M269 90H571m-19-15 19 15-19 15" stroke="#b8461a"/>
+      <path d="M571 152H269m19-15-19 15 19 15"/>
+    </g>
+  </g>
+  <g text-anchor="middle" fill="#183e35">
+    <g font-family="Georgia, 'Times New Roman', serif" font-size="39" font-weight="bold" font-style="italic">
+      <text x="138" y="220">Kanadeus</text>
+      <text x="702" y="220">Your agent</text>
+    </g>
+    <g font-family="'Segoe UI', Arial, sans-serif" font-size="32" font-weight="600">
+      <text x="420" y="66" fill="#a7401b">PNG + brief</text>
+      <text x="420" y="202">Layers + rig</text>
+    </g>
+  </g>
+</svg>

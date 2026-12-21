@@ -1,0 +1,34 @@
+# Generated studios, work folders and package manager state
+/dist/
+/library/
+/checks/
+/orders/
+/commissions/
+node_modules/
+*.log
+.env*
+.npmrc
+.DS_Store
+Thumbs.db
+*.key
+*.pem
+# Keep client files local even if a work folder is placed inside this checkout.
+*.kanadeus
+*.iki
+*.layers.json
+*.cmo3
+*.psd
+*.zip
+*.zip.sha256
+*.png
+*.jpg
+*.webp
+*.gif
+*.mp4
+*.wav
+*.mp3
+!media/portrait.jpg
+!media/lesson.mp4
+!docs/welcome.gif
+!docs/welcome.png
+!docs/studio.png

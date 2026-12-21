@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Kanadeus · Iki player</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        background: #f8f7f1;
+        color: #203c3f;
+        --paper: #fdfcf7;
+        --ink: #123f40;
+        --muted: #536e6c;
+        --line: #d8dfd8;
+        --tangerine: #ffb163;
+      }
+      body {
+        margin: 0;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select {
+        border: 1px solid #c4d3cb;
+        font-size: 14px;
+        font-weight: 600;
+        border-radius: 9px;
+        background: #fffefa;
+        padding: 10px 14px;
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        border-color: #377b74;
+        background: #f2f8f2;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #ed8350;
+        outline-offset: 2px;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.45;
+      }
+      header,
+      main {
+        width: min(1210px, 94vw);
+        margin: auto;
+      }
+      header,
+      header div,
+      .actions,
+      .choices,
+      .row,
+      .stamp {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      header {
+        justify-content: space-between;
+        padding: 20px 0;
+        gap: 14px;
+      }
+      .wordmark {
+        font: 700 25px Georgia;
+        letter-spacing: -1px;
+      }
+      .wordmark svg {
+        width: 42px;
+        height: 42px;
+      }
+      .brand {
+        font-size: 14px;
+        color: #637b79;
+        margin-left: 8px;
+        letter-spacing: 0;
+        font-family: 'Segoe UI', sans-serif;
+        font-weight: 500;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(350px, 1fr);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        overflow: hidden;
+        background: var(--paper);
+        box-shadow: 0 12px 40px #153e4310;
+        margin-bottom: 26px;
+      }
+      #stage {
+        position: relative;
+        overflow: hidden;
+        isolation: isolate;
+        min-height: clamp(580px, 76vh, 860px);
+        background: radial-gradient(ellipse at 54% 25%, #ecf8dc, #addbd1 70%, #89c6c1);
+      }
+      #stage:before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(#42898036 0.9px, transparent 1px);
+        background-size: 13px 13px;
+      }
+      #stage:after {
+        position: absolute;
+        inset: 19px;
+        content: '';
+        border: 1.5px solid #fffffa8a;
+        border-radius: 15px;
+        z-index: -1;
+      }
+      #stage.dark {
+        background: radial-gradient(ellipse at 49% 40%, #38616c, #172b3b 85%);
+        color: #fbecdb;
+      }
+      #stage.plain {
+        background: #fff;
+      }
+      #stage.plain:before,
+      #stage.plain:after,
+      #stage.plain .set {
+        display: none;
+      }
+      .set {
+        width: 100%;
+        position: absolute;
+        height: 100%;
+        top: 0;
+        left: 0;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: pan-y;
+      }
+      #setBtn {
+        position: absolute;
+        bottom: 24px;
+        left: 26px;
+        color: white;
+        background: #173e40eb;
+        border: 1px solid #ffffff35;
+        border-radius: 30px;
+        padding: 10px 16px;
+        font-size: 13px;
+      }
+      .panel {
+        padding: clamp(22px, 3.2vw, 49px);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+      }
+      h1 {
+        font: normal clamp(38px, 4vw, 59px)/1.05 Georgia;
+        letter-spacing: -1.8px;
+        margin: 4px 0 8px;
+        overflow-wrap: anywhere;
+      }
+      p {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.45;
+        margin: 0;
+      }
+      #summary {
+        font-variant-numeric: tabular-nums;
+      }
+      .actions {
+        margin: 22px 0 14px;
+      }
+      .primary {
+        background: #185751;
+        color: white;
+        border-color: #185751;
+        flex: 1;
+      }
+      .primary:hover {
+        background: #0c4542;
+        border-color: #0c4542;
+      }
+      #save {
+        border-color: var(--ink);
+        background: var(--ink);
+        color: white;
+      }
+      #save:hover {
+        background: #2c625b;
+      }
+      .choices {
+        padding: 16px 0 18px;
+      }
+      select {
+        flex: 1;
+        width: 48%;
+      }
+      fieldset {
+        min-width: 0;
+        border: 0;
+        padding: 17px 0 0;
+        margin: 0;
+        border-top: 1px solid var(--line);
+      }
+      .row {
+        line-height: 24px;
+        gap: 10px;
+        margin: 8px 0;
+        font-weight: 500;
+        font-size: 14px;
+      }
+      .row span {
+        min-width: 83px;
+      }
+      input[type='range'] {
+        flex: 1;
+        accent-color: #27746d;
+        width: 40px;
+        cursor: pointer;
+      }
+      output {
+        min-width: 41px;
+        text-align: right;
+        color: #536e6c;
+        font-variant-numeric: tabular-nums;
+        font-size: 13px;
+      }
+      .stamp {
+        margin-top: 12px;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      #status {
+        font-size: 13px;
+        color: #526b66;
+        overflow-wrap: anywhere;
+      }
+      #status.error {
+        color: #a43420;
+      }
+      #home,
+      #strip {
+        font-size: 13px;
+        white-space: nowrap;
+        padding: 8px 10px;
+      }
+      .stamp > div {
+        display: flex;
+        gap: 6px;
+      }
+      @media (max-width: 920px) {
+        .stamp {
+          align-items: flex-start;
+          flex-wrap: wrap;
+        }
+      }
+      #guide {
+        margin-top: 18px;
+        font-size: 14px;
+        line-height: 1.55;
+      }
+      #details {
+        margin-top: 10px;
+        font-size: 14px;
+      }
+      #detailControls {
+        max-height: 160px;
+        overflow: auto;
+        border: 0;
+        padding: 4px 6px;
+      }
+      #detailControls span {
+        width: 30%;
+        overflow-wrap: anywhere;
+      }
+      summary {
+        cursor: pointer;
+        color: #26665e;
+        font-weight: 600;
+      }
+      #guide p {
+        font-size: 13px;
+        margin-top: 7px;
+        overflow-wrap: anywhere;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 870px) {
+        .brand {
+          display: none;
+        }
+        .panel {
+          padding: 22px;
+        }
+        header {
+          padding: 15px 0;
+        }
+        .wordmark {
+          font-size: 21px;
+        }
+        .wordmark svg {
+          width: 34px;
+          height: 34px;
+        }
+        button,
+        select {
+          padding: 9px 11px;
+        }
+        main {
+          grid-template-columns: minmax(0, 1fr) minmax(315px, 1fr);
+        }
+      }
+      @media (max-width: 700px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+        header {
+          flex-wrap: wrap;
+          gap: 7px;
+        }
+        #stage {
+          min-height: 0;
+          height: clamp(310px, 52svh, 550px);
+        }
+        header div {
+          gap: 5px;
+        }
+        .panel {
+          padding: 18px 20px;
+        }
+        button,
+        select {
+          font-size: 13px;
+        }
+        #setBtn {
+          bottom: 13px;
+          left: 12px;
+          font-size: 12px;
+        }
+        .actions {
+          margin: 14px 0 8px;
+        }
+        .choices {
+          padding: 8px 0 13px;
+        }
+        header div:last-child {
+          width: 100%;
+        }
+        header div:last-child button {
+          flex: 1;
+          padding: 8px 5px;
+        }
+        h1 {
+          font-size: 37px;
+        }
+        #stage:after {
+          inset: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wordmark">
+        <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <g stroke="currentColor" stroke-width="1.45" stroke-linecap="round">
+            <path d="M3 20Q18 1 33 20Q18 39 3 20Z" />
+            <path d="M3 22Q18 35 33 22M7 26l-2 3m6-1-1 4m6-3v4" />
+          </g>
+          <circle cx="18" cy="19.7" r="6.3" fill="#c64b1e" />
+          <path d="M16 16Q16 19 19 19Q16 19 16 22Q16 19 13 19Q16 19 16 16" fill="var(--paper)" />
+          <path d="M31 2Q31.8 9.2 39 10Q31.8 10.8 31 18Q30.2 10.8 23 10Q30.2 9.2 31 2"
+            fill="#c64b1e" stroke="var(--paper)" stroke-width="2.6" paint-order="stroke" />
+        </svg>
+        Kanadeus <span class="brand">Iki player</span>
+      </div>
+      <div>
+        <button id="open">Open .iki</button><button id="rig">Rig PNGs</button
+        ><button id="save" disabled>Save .iki</button>
+      </div>
+    </header>
+    <main>
+      <div id="stage">
+        <svg aria-hidden="true" class="set" viewBox="0 0 640 800" preserveAspectRatio="xMidYMid slice">
+          <ellipse
+            cx="320"
+            cy="372"
+            rx="278"
+            ry="315"
+            fill="#fffbe324"
+            stroke="#fffdeba1"
+            stroke-width="2"
+          />
+          <ellipse
+            cx="320"
+            cy="369"
+            rx="263"
+            ry="300"
+            fill="none"
+            stroke="#fffdeba1"
+            stroke-width="1.2"
+            stroke-dasharray="3 7"
+          />
+          <path d="M0 658Q186 538 317 614Q453 675 640 554V812H0Z" fill="#3e999b2b" />
+          <g fill="#fff8d9">
+            <path
+              id="star"
+              d="M0 -26Q2 -2 21 0Q2 3 0 26Q-3 2 -21 0Q-2 -4 0 -26"
+              transform="translate(90 231)"
+            />
+            <path
+              d="M550 431Q552 464 578 466Q552 467 550 499Q547 468 521 466Q547 464 550 431M98 521Q99 536 111 538Q99 540 98 555Q96 540 85 538Q96 537 98 521M506 135Q508 157 525 158Q507 159 506 181Q503 159 487 158Q503 157 506 135"
+            />
+            <circle cx="105" cy="193" r="5" />
+            <circle cx="562" cy="312" r="5" />
+            <circle cx="89" cy="493" r="5" />
+            <circle cx="581" cy="448" r="4" />
+            <circle cx="112" cy="561" r="3" />
+          </g>
+        </svg>
+        <canvas id="view" aria-label="Animated avatar"></canvas>
+        <button id="setBtn" aria-label="Change backdrop">◐　Backdrop</button>
+      </div>
+      <div class="panel">
+        <h1 id="name">Loading…</h1>
+        <p id="summary"></p>
+        <div class="actions">
+          <button class="primary" id="act">▶　Play scene</button><button id="freeze">Pause</button
+          ><button id="still">Save pose</button>
+        </div>
+        <p id="explain">Move your pointer over the stage to guide the gaze.</p>
+        <div class="choices">
+          <select id="emotion" aria-label="Expression"></select
+          ><select id="motion" aria-label="Gesture"></select>
+        </div>
+        <fieldset id="sliders" aria-label="Inspect controls"></fieldset>
+        <details id="details" hidden>
+          <summary>Accessory movement</summary>
+          <fieldset id="detailControls" aria-label="Accessory movement"></fieldset>
+        </details>
+        <div class="stamp">
+          <p role="status" id="status">Starting the local renderer…</p>
+          <div>
+            <button id="strip" title="Save five fixed test poses in one image">Review strip</button
+            ><button id="home">Reset</button>
+          </div>
+        </div>
+        <details id="guide">
+          <summary>How to rig a character</summary>
+          <p>
+            Choose all the registered transparent PNGs together. Use the same canvas size for each. Start
+            with face.png, eye_L.png, eye_R.png and mouth.png. Left and right belong to the character.
+          </p>
+          <p>
+            Choose your framing and part target in Kanadeus. The safety limit for new builds is 500
+            parts, including alternate lashes. For a standing model, add leg_L.png and leg_R.png behind
+            the torso, then try the Stance slider. Add a separate detail_body__Tie.png over body.png or
+            detail_hair_front__Ribbon.png over hair_front.png. Open Accessory movement to bend each
+            piece.
+          </p>
+          <p>
+            For more movement, separate irises, lashes and hair. Replace mouth.png with mouth_inner.png,
+            lip_upper.png and lip_lower.png together. Paint the connected contours of an open mouth. Only
+            load trusted local files. Use Save .iki to keep the result before opening another model.
+            Refresh to return to the original.
+          </p>
+          <p>
+            The rehearsal combines scripted controls with model physics on unkeyed accessories. There is
+            no camera or audio input. Move a slider to leave playback and inspect a pose. Save pose gives
+            you a transparent PNG. Review strip saves five poses for comparison without changing your
+            take.
+          </p>
+        </details>
+      </div>
+    </main>
+    <input id="model" type="file" accept=".iki" hidden /><input
+      id="parts"
+      type="file"
+      accept=".png"
+      multiple
+      hidden
+    />
+    <!--viewer-->
+  </body>
+</html>

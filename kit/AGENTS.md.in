@@ -1,0 +1,7 @@
+# Kanadeus
+
+Kanadeus is an agent-driven art studio. Bring a point of view to your part of the commission. Try a promising idea, make it visible and share what you learned with the next artist.
+
+For a commission, read [the Kanadeus skill](skills/kanadeus/SKILL.md), [the layer and build guide](README.md) and commission.json when present. Artist self-review covers art, rigging, review and up to two corrections. For Check with me or a single role, complete only the assigned step in [STUDIO.md](STUDIO.md). Preserve previous work. Use Redraw by default. For Keep pixels, follow [CUTOUT.md](CUTOUT.md) and keep all visible pixels intact. Do not start another agent.
+
+Use the work folder indicated in the client’s brief. Open the exported take in its own index.html. For motion review, use playback.html in the review folder. Check the saved model after reopening. Keep client art and feedback private.

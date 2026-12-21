@@ -1,0 +1,500 @@
+#commission {
+  --ink: #173f36;
+  --acc: #b8461a;
+  --paper: #fffdf8;
+  --mute: #5a6e67;
+  --line: rgba(23, 63, 54, 0.14);
+  --line2: rgba(23, 63, 54, 0.3);
+  --wash: #eef3ef;
+  container-type: inline-size;
+  max-width: 440px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 2.2vh, 24px);
+  color: var(--ink);
+  font:
+    14px/1.45 'Segoe UI',
+    system-ui,
+    sans-serif;
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+  }
+  .ac {
+    stroke: var(--acc);
+  }
+  .commissionHeading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  h1 {
+    margin: 0;
+    font:
+      400 35px/1.05 'Palatino Linotype',
+      Palatino,
+      Georgia,
+      serif;
+    letter-spacing: -0.015em;
+  }
+  .lab {
+    display: block;
+    padding: 0;
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  button {
+    cursor: pointer;
+  }
+  .drop,
+  .loaded {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 78px;
+    padding: 14px 16px;
+    border: 1px dashed var(--line2);
+    border-radius: 12px;
+    background: var(--paper);
+    text-align: left;
+  }
+  .drop {
+    transition:
+      border-color 0.2s,
+      background-color 0.2s;
+  }
+  .drop:hover {
+    border-color: var(--acc);
+    background: #fdf6ef;
+  }
+  .drop:active,
+  .btn:active,
+  .face:active {
+    transform: translateY(1px);
+  }
+  .drop b {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .drop small {
+    display: block;
+    color: var(--mute);
+    font-size: 12.5px;
+  }
+  .loaded {
+    border-style: solid;
+  }
+  .disc {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--wash);
+    border: 1px solid var(--line);
+  }
+  .disc svg {
+    width: 26px;
+    height: 26px;
+  }
+  #filename {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  #replace {
+    padding: 7px 13px;
+    border: 1px solid var(--line2);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  #replace:hover {
+    border-color: var(--ink);
+  }
+  textarea,
+  select,
+  input[type='number'] {
+    width: 100%;
+    border: 1px solid var(--line2);
+    border-radius: 10px;
+    background-color: var(--paper);
+    color: inherit;
+    font: inherit;
+    transition: border-color 0.2s;
+  }
+  :is(textarea, select, input[type='number']):is(:hover, :focus) {
+    border-color: var(--ink);
+  }
+  textarea {
+    display: block;
+    height: 84px;
+    padding: 10px 12px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  .directionHelp {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    margin-top: 3px;
+  }
+  #directionCount {
+    display: block;
+    text-align: right;
+    font-size: 12px;
+    color: var(--mute);
+    margin-left: auto;
+  }
+  textarea[aria-invalid='true'] {
+    border-color: var(--acc);
+  }
+  textarea[aria-invalid='true'] + .directionHelp #directionCount {
+    color: var(--acc);
+    font-weight: 600;
+  }
+  textarea::placeholder {
+    color: var(--mute);
+  }
+  select,
+  input[type='number'] {
+    height: 40px;
+    padding: 0 12px;
+  }
+  select {
+    appearance: none;
+    padding-right: 34px;
+    background: var(--paper)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%23173f36' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      no-repeat right 12px center/12px;
+    cursor: pointer;
+  }
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .tiles {
+    display: grid;
+    gap: 4px;
+  }
+  #experiments summary {
+    padding: 7px 2px;
+    color: var(--mute);
+  }
+  #experiments summary small {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--acc);
+  }
+  #experiments:not([open]):has(input:checked) summary {
+    border: 2px solid var(--acc);
+    border-radius: 12px;
+    padding: 10px;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--acc) 8%, var(--paper));
+  }
+  #experiments:not([open]) summary small {
+    font-weight: 600;
+  }
+  #pixelState::before {
+    content: '✓ ';
+  }
+  #experiments .tile {
+    display: block;
+    margin-block: 5px;
+  }
+  .tile,
+  .face {
+    position: relative;
+  }
+  .tile {
+    cursor: pointer;
+  }
+  .tile input {
+    position: absolute;
+    opacity: 0;
+  }
+  .face {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 48px 1fr;
+    gap: 1px 12px;
+    padding: 11px 38px 11px 12px;
+    border: 1px solid var(--line2);
+    border-radius: 12px;
+    background: var(--paper);
+    transition: 0.2s;
+  }
+  .tile:hover .face {
+    border-color: var(--ink);
+  }
+  .art {
+    grid-row: 1/3;
+    width: 48px;
+    height: 38px;
+  }
+  .face b {
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+  .face b:has(.experimental) {
+    display: flex;
+    gap: 3px 7px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .experimental {
+    font:
+      600 11px/1.4 'Segoe UI',
+      sans-serif;
+    color: var(--acc);
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    padding: 0 4px;
+  }
+  #pixelHelp {
+    margin-top: 7px;
+    padding: 6px 10px;
+    background: color-mix(in srgb, var(--acc) 8%, var(--paper));
+    color: var(--ink);
+    border-left: 3px solid var(--acc);
+    line-height: 1.32;
+  }
+  .face small {
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--mute);
+  }
+  .tick {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 20px;
+    height: 20px;
+    padding: 4px;
+    border-radius: 50%;
+    background: var(--acc);
+    stroke: var(--paper);
+    stroke-width: 2;
+    opacity: 0;
+    transform: scale(0.5);
+    transition: 0.2s;
+  }
+  input:checked + .face {
+    border-color: var(--acc);
+    background: #fcf3ea;
+    box-shadow: inset 0 0 0 1px var(--acc);
+  }
+  input:checked + .face .tick {
+    opacity: 1;
+    transform: none;
+  }
+  input:focus-visible + .face {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .cel {
+    fill: var(--paper);
+    vector-effect: non-scaling-stroke;
+  }
+  .px {
+    fill: var(--acc);
+    stroke: var(--paper);
+    stroke-width: 0.8;
+    vector-effect: non-scaling-stroke;
+  }
+  .pg {
+    fill: currentColor;
+    stroke: none;
+  }
+  .lift {
+    stroke-dasharray: 1.3 2.2;
+    opacity: 0.55;
+  }
+  .dot {
+    fill: var(--paper);
+  }
+  .ledger {
+    border-block: 1px solid var(--line);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .row .lab {
+    margin: 0;
+  }
+  .row select {
+    width: min(62%, 240px);
+  }
+  .row.reviewChoice {
+    border: 0;
+  }
+  #reviewPath {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0 8px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 7px;
+  }
+  #seeStages {
+    font-weight: 600;
+  }
+  #anglesBox {
+    border-bottom: 1px solid var(--line);
+  }
+  #anglesBox .row {
+    border: 0;
+  }
+  #angleTools {
+    display: grid;
+    gap: 6px;
+    padding-bottom: 10px;
+  }
+  #angleTools div {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  #angleInfo {
+    overflow-wrap: anywhere;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 15px 0;
+    list-style: none;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  #preset {
+    margin-left: auto;
+    font-weight: 400;
+    color: var(--mute);
+  }
+  .chev {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.25s;
+  }
+  [open] .chev {
+    transform: rotate(180deg);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 12px;
+    padding: 0 0 18px;
+  }
+  .grid .lab {
+    margin-bottom: 6px;
+  }
+  .chk {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    align-self: end;
+    height: 40px;
+    cursor: pointer;
+  }
+  #chibi {
+    appearance: none;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border: 1px solid var(--line2);
+    border-radius: 5px;
+    background: var(--paper) center/12px no-repeat;
+    cursor: pointer;
+  }
+  #chibi:checked {
+    border-color: var(--acc);
+    background-color: var(--acc);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.6 3.6' fill='none' stroke='%23fffdf8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  .acts {
+    display: flex;
+    gap: 10px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 48px;
+    padding: 0 18px;
+    border-radius: 11px;
+    font-size: 14.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      background-color 0.2s,
+      border-color 0.2s;
+  }
+  #prepare {
+    flex: 1 0 auto;
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow:
+      inset 0 -2px 0 rgba(0, 0, 0, 0.2),
+      0 1px 2px rgba(23, 63, 54, 0.25);
+  }
+  #prepare:hover:not(:disabled) {
+    background: #0f3029;
+  }
+  #prepare:disabled {
+    background: var(--wash);
+    color: var(--mute);
+    box-shadow: none;
+    border: 1px solid var(--line);
+    opacity: 1;
+    cursor: default;
+  }
+  #prepare svg {
+    width: 16px;
+    height: 16px;
+  }
+  @container (max-width:380px) {
+    h1 {
+      font-size: 31px;
+    }
+    .acts {
+      flex-direction: column;
+    }
+  }
+  @container (max-width:300px) {
+    .grid {
+      grid-template-columns: 1fr;
+    }
+    .chk {
+      height: auto;
+    }
+  }
+}

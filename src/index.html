@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data: blob:; media-src data: blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src data: blob:; font-src data:; worker-src blob:"
+    />
+    <title>Kanadeus · Character studio</title>
+    <style>
+      /*styles*/
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <g stroke="currentColor" stroke-width="1.45" stroke-linecap="round">
+            <path d="M3 20Q18 1 33 20Q18 39 3 20Z" />
+            <path d="M3 22Q18 35 33 22M7 26l-2 3m6-1-1 4m6-3v4" />
+          </g>
+          <circle cx="18" cy="19.7" r="6.3" style="fill: var(--rust)" />
+          <path
+            d="M31 2Q31.8 9.2 39 10Q31.8 10.8 31 18Q30.2 10.8 23 10Q30.2 9.2 31 2M16 16Q16 19 19 19Q16 19 16 22Q16 19 13 19Q16 19 16 16"
+            style="fill: var(--paper); stroke: var(--paper); stroke-width: 2.6"
+          />
+          <path
+            d="M31 2Q31.8 9.2 39 10Q31.8 10.8 31 18Q30.2 10.8 23 10Q30.2 9.2 31 2"
+            style="fill: var(--rust)"
+          /></svg
+        ><span>Kanadeus</span>
+      </div>
+      <p id="tagline">Just as you drew her. Then she blinks.</p>
+      <nav aria-label="Projects">
+        <button id="library" aria-label="Character library" title="Character library" hidden>
+          <i data-icon="library"></i><span>Library</span>
+        </button>
+        <button id="new" aria-label="New project" hidden><i data-icon="plus"></i>New</button>
+        <button id="open" aria-label="Open project" title="Open a Kanadeus project">
+          <i data-icon="open"></i><span>Open project</span>
+        </button>
+        <button id="save" aria-label="Save project file" title="Download a .kanadeus project with your artwork and notes">
+          <i data-icon="down"></i><span>Save project file</span>
+        </button>
+        <button id="dark" aria-label="Dark desk" title="Switch desk color">
+          <i data-icon="moon"></i>
+        </button>
+        <button id="guide" aria-label="Studio guide" title="Studio guide">
+          <i data-icon="help"></i>
+        </button>
+        <button id="more" aria-label="More options" title="More options">
+          <i data-icon="more"></i>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section id="stage" aria-label="Artwork preview">
+        <div id="welcome" hidden></div>
+        <div id="decor" aria-hidden="true">
+          <svg viewBox="0 0 690 800" preserveAspectRatio="xMidYMid slice">
+            <g fill="none" stroke="currentColor">
+              <circle cx="345" cy="363" r="277" />
+              <circle cx="345" cy="363" r="264" stroke-dasharray="2 6" />
+              <path d="M60 363H630M345 75V660" stroke-dasharray="4 6" />
+              <ellipse cx="345" cy="361" rx="370" ry="109" transform="rotate(-26 345 361)" />
+            </g>
+            <g id="stars"></g>
+          </svg>
+        </div>
+        <div
+          id="sheet"
+          role="group"
+          aria-label="Artwork"
+        >
+          <div id="peerPane" hidden>
+            <img alt="Reference for comparison" id="peer" draggable="false" /><span
+              id="peerLabel"
+            ></span>
+          </div>
+          <div id="takePane">
+            <div id="art">
+              <img id="still" alt="Selected illustration" draggable="false" hidden /><canvas
+                id="live"
+                aria-label="Rig rehearsal"
+              ></canvas
+              ><img id="curtain" alt="" hidden />
+              <div id="aim" aria-hidden="true" hidden></div>
+              <div id="pin" hidden>1</div>
+            </div>
+            <span id="takeLabel" hidden></span>
+          </div>
+          <input
+            type="range"
+            id="divider"
+            aria-label="Original on the left, take on the right"
+            min="0"
+            max="100"
+            step=".5"
+            value="50"
+            hidden
+          />
+        </div>
+        <div id="stageTop">
+          <div class="stageTitle"><span id="type"></span><strong id="sceneTitle"></strong></div>
+          <div id="zoom" class="seg" role="group" aria-label="Artwork framing">
+            <button id="minus" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+            <button id="fit" title="Fit full artwork" aria-label="Fit full artwork">
+              <i data-icon="fit"></i><span>Full</span>
+            </button>
+            <button id="face" title="Frame the face" hidden>Face</button>
+            <button id="boots" title="Frame the feet" hidden>Boots</button>
+            <button id="plus" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+          </div>
+        </div>
+        <div id="transport">
+          <div id="playback" class="float">
+            <button id="play" aria-label="Play"><i data-icon="play"></i></button>
+            <span id="timer">0:00.00</span
+            ><input
+              id="scrub"
+              type="range"
+              min="0"
+              max="10"
+              step=".01"
+              value="0"
+              title="Use left and right arrows for fine timing (0.01 s)"
+              aria-label="Rehearsal time"
+            />
+            <span class="end">0:10</span
+            ><button id="rest" title="Show neutral pose" aria-label="Rest, show neutral pose">
+              <i data-icon="restart"></i><span>Rest</span>
+            </button>
+          </div>
+          <div id="compare" class="float" hidden>
+            <button id="original">Original</button><button id="drawn">Drawing</button
+            ><button id="animated">Rig</button
+            ><button id="pair" title="Compare both views side by side" aria-pressed="false">
+              Side by side</button
+            ><button id="hold" title="Compare with original" aria-pressed="false">
+              <i data-icon="compare"></i>Split
+            </button>
+          </div>
+        </div>
+        <div id="dropHint" hidden>Drop your illustration</div>
+      </section>
+      <section id="rail" aria-label="Studio desk">
+        <!--commission-->
+        <section class="desk" id="review" hidden>
+          <div class="row">
+            <button id="back" class="link"><i data-icon="back"></i>Commission</button
+            ><button class="link" id="download"><i data-icon="down"></i><span id="exportLabel">Export</span></button>
+          </div>
+          <section id="journey" aria-label="Commission progress" hidden>
+            <div class="row">
+              <strong id="phaseName"></strong>
+              <span id="phaseIndex"></span>
+            </div>
+            <ol id="steps" aria-label="Stages"></ol>
+            <div id="clock" hidden>
+              <span id="clockText"></span>
+              <span id="clockValue"></span>
+            </div>
+            <small id="overTarget" hidden>Past the time target. The agent keeps working until it finishes or you stop it in chat.</small>
+          </section>
+          <h1 id="heading" tabindex="-1">Review</h1>
+          <p id="summary"></p>
+          <details id="briefCheck" hidden>
+            <summary>Your direction</summary>
+            <p></p>
+          </details>
+          <p id="takeCheck" hidden></p>
+          <div id="checkpoint" hidden></div>
+          <section id="progress" hidden aria-label="Agent progress">
+            <div role="status">
+              <strong id="activity"></strong>
+              <p id="detail"></p>
+            </div>
+            <details id="recentUpdates" hidden>
+              <summary>Earlier updates</summary>
+              <ol></ol>
+            </details>
+            <div class="row">
+              <button id="advice" class="link" hidden>View advice</button
+              ><button id="retry" class="link" hidden>Try again</button
+              ><button id="cancelRequest" class="link" title="The agent keeps working until you stop it in chat">Stop waiting</button>
+            </div>
+          </section>
+          <section id="workbench" aria-label="Work in progress" hidden>
+            <div class="row">
+              <strong id="previewTitle">Artist previews</strong>
+              <button id="leavePreview" class="link" hidden>Return to review</button>
+            </div>
+            <div class="previewStrip">
+              <button id="earlierSamples" class="link" aria-label="Earlier previews" hidden>‹</button>
+              <div id="milestones"></div>
+              <button id="laterSamples" class="link" aria-label="Later previews" hidden>›</button>
+            </div>
+            <p id="caption" hidden></p>
+            <div class="row" id="previewTools" hidden>
+              <button class="link" id="comparePreview" aria-pressed="false">Split with original</button>
+              <button class="link" id="followPreview" aria-pressed="false">Follow latest</button>
+            </div>
+          </section>
+          <div id="finishActions" hidden>
+            <button class="primary" id="acceptRig">Accept &amp; finish</button>
+            <button class="secondary" id="requestChanges">Request changes</button>
+          </div>
+          <div id="completeActions" hidden>
+            <button class="primary" id="exportProject"><i data-icon="down"></i>Export project</button>
+            <button class="secondary" id="another"><i data-icon="plus"></i>New commission</button>
+            <button class="link" id="reopenReview">Reopen review</button>
+          </div>
+          <div class="row" id="reviewTools">
+            <button class="secondary" id="add"><i data-icon="open"></i>Import take</button
+            ><button class="secondary" id="brief">
+              <i data-icon="send"></i><span id="briefLabel">Agent brief</span>
+            </button>
+          </div>
+          <div class="row" id="takeRow" hidden>
+            <label for="take">Viewing</label
+            ><select id="take"></select>
+          </div>
+          <div id="inventory" hidden>
+            <div id="inventoryInfo"></div>
+            <button type="button" id="physics" aria-pressed="true" hidden>Physics</button>
+          </div>
+          <div id="rigTools" hidden>
+            <button id="inspectRig" class="secondary" aria-controls="rigLab" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>
+              Inspect rig
+            </button>
+            <button id="idle" aria-pressed="false" title="Breathe and blink at rest">Idle motion</button>
+            <button id="follow" aria-pressed="true" title="Follow the pointer across the stage during idle motion">Follow cursor</button>
+          </div>
+          <p id="frameWarning" class="setupLine" role="status" hidden></p>
+          <label class="row" id="cropMatch" hidden>
+            Original crop
+            <span id="cropStart">Top</span>
+            <input id="crop" type="range" min="0" max="100" aria-label="Align original crop" />
+            <span id="cropEnd">Bottom</span>
+          </label>
+          <div id="decision"></div>
+          <div class="noteArea">
+            <h2>Direction notes <span id="noteCount"></span></h2>
+            <p class="keyboardHint">Arrows move the pin. Shift + arrows pan. Enter places it.</p>
+            <p id="anchor" aria-live="polite"></p>
+            <label class="visuallyHidden" for="note">Write a direction note</label>
+            <textarea
+              id="note"
+              rows="3"
+              maxlength="850"
+              placeholder="What feels off? Say it your way."
+            ></textarea>
+            <div class="row noteActions">
+              <button class="link" id="returnPin" hidden>Show draft</button
+              ><button class="link" id="removePin">Clear pin</button
+              ><button id="post" class="secondary"><i data-icon="plus"></i>Keep note</button>
+            </div>
+            <div id="notes"></div>
+          </div>
+          <details id="log">
+            <summary>Studio history</summary>
+            <div id="records"></div>
+          </details>
+        </section>
+        <section id="rigLab" class="desk" aria-labelledby="labTitle" hidden>
+          <div class="row">
+            <button id="leaveLab" class="link"><i data-icon="back"></i>Back to desk</button>
+            <button id="resetPose" class="link"><i data-icon="restart"></i>Reset pose</button>
+          </div>
+          <h1 id="labTitle" tabindex="-1">Inspect rig</h1>
+            <p id="labNotice" role="status" hidden></p>
+          <div id="presetRow">
+            <label>Motion<select id="gesture"></select></label>
+            <label>Expression<select id="expression"></select></label>
+          </div>
+          <div class="row">
+            <button class="secondary" id="holdPose">Hold pose</button>
+            <label class="follow"><input type="checkbox" id="followGaze" checked /> Follow cursor</label>
+          </div>
+          <p id="labHint" role="status"></p>
+          <div id="knobs"></div>
+        </section>
+        <footer>
+          <span id="saveState" role="status">Local session</span
+          ><button class="link" id="clear">Clear local copy</button>
+        </footer>
+      </section>
+    </main>
+    <input type="file" accept="image/png" id="inputArt" hidden />
+    <input type="file" accept="image/png,image/jpeg" id="inputAngles" hidden />
+    <input type="file" accept=".kanadeus" id="inputProject" hidden />
+    <input type="file" accept=".png,.iki,.layers.json" id="inputProof" hidden />
+    <input type="file" accept=".json" id="inputReply" hidden />
+    <dialog id="modal" aria-labelledby="modalTitle">
+      <div class="row">
+        <h2 id="modalTitle"></h2>
+        <button id="close" title="Close" aria-label="Close"><i data-icon="close"></i></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <div id="toast" hidden role="status"></div>
+    <template id="handoffDiagram"><!--handoff--></template>
+    <!--app-->
+  </body>
+</html>
