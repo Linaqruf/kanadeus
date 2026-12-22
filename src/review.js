@@ -17,7 +17,9 @@ const briefs = {
 function guidance(job, s, connected, revision, hasScene) {
   if (s?.done)
     return 'The producer has recorded delivery. Export your project to keep the takes and history.'
-  if (s?.held) return 'Both revisions were used. Keep the strongest take and export your notes.'
+  if (s?.held) return 'No revisions left. Reopen the last review to approve the take, or export your work.'
+  if (s && roles[s.role].review && s.used >= maxRevisions)
+    return 'No revisions left. Approve this take to continue, or export your work and notes.'
   if (!s && job.takes.length) {
     if (job.notes.some(n => !earlierNote(job, n)))
       return 'Choose Return with notes for a revision. You can export a copy anytime.'
@@ -63,8 +65,8 @@ function guidance(job, s, connected, revision, hasScene) {
   const instructions = {
     director: 'Start with the brief. Bring back the director’s JSON reply to move on to the painting.',
     artist: job.order.retouch
-      ? 'Choose Prepare artist brief and send it to your artist. When ready, import the .layers.json drawing, then load the reply.'
-      : 'Choose Prepare artist brief. When ready, import the .layers.json painting or a flat PNG, then load the reply.',
+      ? 'Choose Prepare artist brief, then Copy agent request. Paste it in your agent chat. Import the .layers.json drawing, then load the reply.'
+      : 'Choose Prepare artist brief, then Copy agent request. Paste it in your agent chat. Import the .layers.json painting or a flat PNG, then load the reply.',
     retoucher:
       'Give a fresh artist the retouch brief. Import the new .layers.json painting and its comparison reply.',
     artReview: job.order.retouch
@@ -166,6 +168,7 @@ export function renderReview(job, s, connected, hasScene, ticket, parts) {
     )
   )
   const check = s && !s.done && !s.held && roles[s.role].review
+  const exhausted = check && s.used >= maxRevisions
   const brief = $('briefCheck')
   const direction = job.order.direction.trim()
   brief.hidden = !(ready || check) || !direction
@@ -175,7 +178,8 @@ export function renderReview(job, s, connected, hasScene, ticket, parts) {
   }
   const issues = []
   if (parts && (ready || (check && s.role === 'motionReview'))) {
-    if (!hasScene) issues.push('This rig only has a test motion. Request changes if you need your own scene.')
+    if (!hasScene) issues.push('This rig only has a test motion.' +
+      (exhausted || s?.done ? '' : ' Request changes if you need your own scene.'))
     if (parts.status === 'below') issues.push('The part count is below the guide. Fewer pieces may move independently.')
     if (parts.status === 'above') issues.push('The part count is above the guide. Check playback on your device.')
   }
@@ -186,7 +190,8 @@ export function renderReview(job, s, connected, hasScene, ticket, parts) {
   if (check) {
     const art = s.role === 'artReview'
     $('heading').textContent = art ? 'Review the drawing' : 'Review the motion'
-    $('summary').textContent = (art
+    if (exhausted && !ticket) $('brief').hidden = true
+    if (!exhausted) $('summary').textContent = (art
       ? 'Compare the face and silhouette with the original. Approval sends the drawing to rigging.'
       : 'Play the scene and check the eyes, turns and follow-through. Approval moves to delivery.') +
       ' ' + Math.max(0, maxRevisions - s.used) + ' of ' + maxRevisions + ' revisions left.'
@@ -203,7 +208,7 @@ export function renderReview(job, s, connected, hasScene, ticket, parts) {
   if (ticket && s) {
     $('briefLabel').textContent = 'View current request'
     $('brief').className = 'link'
-    $('summary').textContent = check ? 'You can take the reviewer’s advice or decide here yourself.'
+    if (!exhausted) $('summary').textContent = check ? 'You can take the reviewer’s advice or decide here yourself.'
       : 'Updates appear here. This step ends when the agent delivers its work.'
   }
 

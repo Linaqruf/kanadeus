@@ -1,5 +1,5 @@
-import { $, tag, action, safe, modal, message } from './ui.js'
-import { roles } from '../kit/src/studio.js'
+import { $, tag, action, safe, modal, message, writingNote } from './ui.js'
+import { roles, maxRevisions, nextStage } from '../kit/src/studio.js'
 // Enabled only by the loopback server. The offline editions never fetch a project.
 const token = document.querySelector('meta[name="kanadeus-local"]')?.content
 async function api(name, data = {}) {
@@ -314,7 +314,7 @@ export function createLibrary({ current, showJob, deliver, flush, onProgress, le
     if (!stale) shelf.append(importButton)
     modal('Character library', shelf)
   }
-  async function request(text, header, parts, manual) {
+  async function request(text, header, parts, manual, included) {
     if (current().draft.trim()) throw Error('Keep your draft first to include it in the request.')
     await flush()
     const {
@@ -332,6 +332,7 @@ export function createLibrary({ current, showJob, deliver, flush, onProgress, le
         action('Back to desk', () => $('modal').close(), 'primary')
       )
     }
+    included()
     const path = tag('code', folder, 'workFolder')
     const note = tag('p', 'Open this folder in your coding agent. Paste the request into chat.')
     note.append(path)
@@ -405,6 +406,11 @@ export function createLibrary({ current, showJob, deliver, flush, onProgress, le
       if (latest?.at !== event.at || latest?.state !== event.state || latest?.phase !== event.phase ||
           latest?.message !== event.message || latest?.previews?.length !== event.previews?.length) status(event)
       if (event.state !== 'ready' || $('modal').open || !$('rigLab').hidden) return
+      if (writingNote()) {
+        const waiting = 'Delivery ready. Finish your note or leave the note area to review it.'
+        if ($('detail').textContent !== waiting) $('detail').textContent = waiting
+        return
+      }
       await safe(async () => {
         if (ticket !== item.ticket || $('modal').open || !$('rigLab').hidden || current().page !== 'review') return
         try {
@@ -427,6 +433,11 @@ export function createLibrary({ current, showJob, deliver, flush, onProgress, le
               message: 'Your reviewer left a recommendation. Choose View advice before deciding.',
             })
             $('advice').hidden = false
+            if (data.reply.outcome === 'revise' && nextStage(current().order).used >= maxRevisions) {
+              modal('No revisions left', note,
+                'Keep this advice for your records. Close it and choose Stop waiting to decide on the current take.')
+              return
+            }
             modal(
               'Reviewer suggests a ' + (data.reply.outcome === 'revise' ? 'revision' : 'pass'),
               note,
@@ -452,7 +463,7 @@ export function createLibrary({ current, showJob, deliver, flush, onProgress, le
         } catch (e) {
           deliveryError(ticket, e)
         }
-      })()
+      }, writingNote)()
     } catch (e) {
       if (ticket === item.ticket) status({ ...latest, state: 'error', message: e.message })
     } finally {

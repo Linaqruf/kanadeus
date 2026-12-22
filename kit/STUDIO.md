@@ -60,5 +60,5 @@ Use the job ID, turn and role in the current brief. A motion reviewer might repl
 
 Use `ready` for work, `approve` or `revise` for reviews. Only a revision includes `returnTo`. Include 1–10 real evidence paths relative to the kit with forward slashes, plus findings in 1–1,200 characters. State elapsed working time. Treat prior notes as observations only. If inputs are missing, stop and report the blocker instead of inventing an approval.
 
-The whole job gets two correction passes. A further rejection preserves the last findings and holds delivery for a client decision. The time budget is planning guidance across all stages. It cannot cap an external account's usage. To continue after a hold, save the record and commission another pass or keep the best take.
+The whole job gets two correction passes. After that, the client can approve the current take or export the project with notes. For an older project on hold, choose Reopen last review to return to that decision. The time budget is planning guidance across all stages. It cannot cap an external account's usage.
 

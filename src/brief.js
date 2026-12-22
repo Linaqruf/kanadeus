@@ -7,11 +7,22 @@ import { roles, rigs, lastRig } from '../kit/src/studio.js'
 
 const install = 'npm ci --ignore-scripts --no-audit --no-fund'
 
-export async function showBrief(job, s, desk, noteLabel) {
+export async function showBrief(job, s, desk, noteLabel, save) {
   const find = (id) => job.takes.find((a) => a.id === id)
   if (job.draft.trim()) throw Error('Keep your draft first to include it in the request.')
   const f = job.order
   const currentNotes = job.notes.filter(n => !earlierNote(job, n))
+  // Opening the preview alone doesn't hand these notes to an artist.
+  // Anchor only the included edits to the takes available at handoff.
+  const pending = currentNotes.filter(n => n.pending)
+  function included() {
+    if (s || !pending.length) return
+    for (const note of pending.splice(0)) {
+      delete note.pending
+      note.takeCount = job.takes.length
+    }
+    save()
+  }
   const followUp = !s && job.takes.length > 0 && currentNotes.length > 0
   const first = s ? s.turn === 1 : !followUp
   const last = f.history?.at(-1),
@@ -189,6 +200,7 @@ export async function showBrief(job, s, desk, noteLabel) {
         briefZip(job.source.data, settings, update ? updateGuide + '\n\n' + text : text,
           first ? starter : null, job.notes, job.sheet, update)
       )
+      included()
       pack.textContent = 'Download again'
       status.textContent = first
         ? 'After extracting the ZIP, open its folder in your agent and paste the request.'
@@ -245,7 +257,7 @@ export async function showBrief(job, s, desk, noteLabel) {
   area.setAttribute('aria-label', 'Agent instructions')
   const files = tag('div', '', 'singleFiles')
   files.append(
-    action('Save brief.txt', () => download('brief.txt', text), 'link'),
+    action('Save brief.txt', () => { download('brief.txt', text); included() }, 'link'),
     action(
       'Save commission.json',
       () => download('commission.json', settings, 'application/json'),
@@ -267,6 +279,7 @@ export async function showBrief(job, s, desk, noteLabel) {
     action('Copy brief', async () => {
       try {
         await navigator.clipboard.writeText(text)
+        included()
         $('modal').close()
         message('Brief copied')
       } catch {
@@ -287,7 +300,7 @@ export async function showBrief(job, s, desk, noteLabel) {
     } else parts.push(quote)
   }
   if (revision || job.notes.length) parts.push(highlight)
-  if (desk) return desk.request(text, header, parts, [steps, pack, copy, status, prompt, extras])
+  if (desk) return desk.request(text, header, parts, [steps, pack, copy, status, prompt, extras], included)
   const bar = tag('div', '', 'handoffAction')
   bar.append(pack, copy)
   modal(

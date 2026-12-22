@@ -28,6 +28,7 @@ import { angleSources, anglePrompt } from '../kit/src/commission.js'
 import { faceScores, faceSummary } from '../kit/src/blind.js'
 import {
   handoff,
+  maxRevisions,
   nextStage,
   roles,
   stagesFor,
@@ -69,7 +70,7 @@ const desk = createLibrary({
   leavePreview: samples.leave,
   onProgress() {
     if (!isReview() || !selected) return
-    renderStep()
+    renderStep(true)
     syncPreviews()
   },
   async showJob(data) {
@@ -265,6 +266,8 @@ async function replaceProject(next, previous) {
   changed()
 }
 async function upload(file) {
+  if (/\.iki$/i.test(file.name))
+    throw Error('To share a rig, use Open project with a .kanadeus file. To import an .iki, prepare a brief with the original PNG and choose Import take in Studio.html.')
   const source = await readArt(file, 'original')
   if ((job.source || job.notes.length || job.draft) && !confirmReplace()) return
   await replaceProject(
@@ -469,7 +472,7 @@ function brief() {
         keepNote()
         await brief()
       }, 'primary'))
-  return showBrief(job, step(), desk, noteLabel)
+  return showBrief(job, step(), desk, noteLabel, () => changed(true))
 }
 $('brief').onclick = safe(brief)
 function acceptedPainting() {
@@ -542,23 +545,41 @@ const canImport = (s, kind) =>
     (kind === 'drawing'
       ? paints(s.role) || (s.role === 'artReview' && !job.order.retouch)
       : rigs(s.role) || (s.role === 'motionReview' && !job.order.specialists)))
-function renderStep() {
+function renderStep(progressOnly = false) {
   const parts = showInventory(selected, job.order)
   const s = step(),
     area = $('decision'),
     history = job.order?.history || []
-  area.replaceChildren()
   const updates = desk?.updates()
   progress(job, s, updates)
+  const revision = renderReview(job, s, !!desk, stage.hasScene(), updates?.ticket, parts)
+  // Progress reports can change the request label. They must leave the
+  // current review controls, specialist selection and keyboard focus alone.
+  if (progressOnly) return
+  area.replaceChildren()
   const checkpoint = $('checkpoint')
   checkpoint.replaceChildren()
   checkpoint.hidden = true
-  const revision = renderReview(job, s, !!desk, stage.hasScene(), updates?.ticket, parts)
   $('brief').disabled = !!(s?.done || s?.held)
   $('add').hidden = $('add').disabled = !canImport(s, 'drawing') && !canImport(s, 'rig')
   $('inputProof').multiple = !s
   if (!s) return
-  if (s.done || s.held) return
+  if (s.held) {
+    // Older projects allowed a final return that could never be assigned.
+    // Undo just that decision, leaving the two completed revisions and all notes intact.
+    checkpoint.hidden = false
+    checkpoint.append(action('Reopen last review', async () => {
+      const order = { ...job.order, history: history.slice(0, -1) }
+      const previous = { ...job, order, decision: job.decision.filter(d => d.turn !== history.length) }
+      const take = reviewTarget(previous)
+      if (!take) throw Error('The reviewed take is missing. Export this project before starting again.')
+      job = previous
+      await switchTo(take)
+      focusDesk($('heading'))
+    }, 'primary'))
+    return
+  }
+  if (s.done) return
   const review = roles[s.role].review,
     a = reviewTarget(job)
   if (job.order.retouch && s.role === 'artReview' && a) {
@@ -591,6 +612,7 @@ function renderStep() {
   }
   if (a && job.view === a.id) {
     const row = tag('div', '', 'row')
+    const canRevise = s.used < maxRevisions
     let recipient
     if (job.order.specialists && s.role === 'motionReview') {
       const field = tag('div', '', 'row'),
@@ -628,8 +650,10 @@ function renderStep() {
         area.append(result)
         if (misses) recipient.value = 'facial'
       }
-      field.append(label, recipient)
-      area.append(field)
+      if (canRevise) {
+        field.append(label, recipient)
+        area.append(field)
+      } else recipient = null
     }
     const hasNotes = job.notes.some(n => n.asset === a.id)
     const changes = action(hasNotes ? 'Return with notes' : 'Request changes', () => {
@@ -637,14 +661,15 @@ function renderStep() {
       requestChanges()
     }, hasNotes ? 'primary' : 'secondary')
     const approval = s.role === 'artReview' ? 'Approve drawing' : 'Approve motion'
-    row.append(action(approval, () => verdict(a, 'approve'), hasNotes ? 'secondary' : 'primary'), changes)
+    row.append(action(approval, () => verdict(a, 'approve'), canRevise && hasNotes ? 'secondary' : 'primary'))
+    if (canRevise) row.append(changes)
     checkpoint.hidden = false
     checkpoint.prepend(row)
     if (recipient) {
       recipient.parentElement.hidden = !hasNotes
       checkpoint.prepend(recipient.parentElement)
     }
-    if (hasNotes && job.order.retouch && s.role === 'artReview')
+    if (canRevise && hasNotes && job.order.retouch && s.role === 'artReview')
       area.append(
         action('Return to layer artist for construction', () => verdict(a, 'revise', 'artist'), 'link')
       )
@@ -722,6 +747,8 @@ function verdict(a, outcome, recipient) {
 // validate the same evidence and record the same decision.
 function withReply(reply, take) {
   const order = handoff(job.order, reply)
+  if (nextStage(order).held)
+    throw Error('No revisions left. Review the current take and approve it or export your work.')
   checkTake(job, reply, take)
   if (!roles[reply.role].review) return { ...job, order }
   const target = reviewTarget(job)
@@ -831,6 +858,9 @@ async function importTakes(files) {
     else takes.push(a)
   }
   const last = takes.at(-1)
+  if (desk?.updates().ticket && !confirm(
+    'Importing will withdraw the active request. The studio will ignore late results. Stop any running work separately in your agent chat. Import anyway?'
+  )) return
   await stage.load(last)
   job.takes.push(...takes)
   await switchTo(last, false)
@@ -903,6 +933,7 @@ function renderNotes() {
               }
               n.text = field.value.trim()
               n.takeCount = job.takes.length
+              if (!step()) n.pending = true
               $('modal').close()
               renderNotes()
               changed(true)
@@ -963,6 +994,7 @@ function keepNote() {
   job.lastNote = nextNumber()
   job.notes.unshift({ ...point, number: job.lastNote, text: job.draft.trim(), takeCount: job.takes.length })
   const saved = job.notes[0]
+  if (!step()) saved.pending = true
   job.pin = null
   job.draft = $('note').value = ''
   renderAnchor()
@@ -975,6 +1007,7 @@ function keepNote() {
     focusDesk($('checkpoint').querySelector('select, button.primary'))
   }
   changed(true)
+  syncPreviews()
 }
 $('post').onclick = safe(keepNote)
 const views = { original: 'original', drawn: 'drawing', animated: 'rig' }

@@ -20,6 +20,8 @@ Choose a workspace before you load your PNG.
   Studio.html            Import each drawing and rig yourself.
   Start Kanadeus.cmd     The PC library collects them for you.
                          Keep the launcher open.
+                         Closed the browser tab? Start the launcher
+                         again or use the address in the first window.
 
 YOUR FIRST COMMISSION
 1. Choose a PNG. Describe one movement and one detail to keep.

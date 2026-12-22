@@ -67,10 +67,15 @@ export function focusDesk(el) {
   if (document.querySelector('main').inert) queue.then(focus)
   else focus()
 }
+// Polling can finish while someone types. Check again when the queue actually runs,
+// before making the desk inert (which removes focus from its active field).
+// activeElement also remembers the editor when the client switches to agent chat.
+export const writingNote = () => !!document.activeElement?.closest('#note, .noteActions')
 const safe =
-  (fn) =>
+  (fn, skip) =>
   (...args) => {
     queue = queue.then(async () => {
+      if (skip?.()) return
       const lock = document.querySelector('main')
       try {
         lock.inert = true

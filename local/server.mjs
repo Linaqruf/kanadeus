@@ -2,13 +2,16 @@ import http from 'node:http'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { library, check } from './store.mjs'
 
 // The build embeds the same allowlisted tools as the offline ZIP.
 const base = path.dirname(fileURLToPath(import.meta.url))
 const host = '127.0.0.1'
+// Only reuse a listener for this installation and this library. Do not send
+// local paths, project information or the studio's API key in the probe.
+const instance = root => createHash('sha256').update(JSON.stringify([base, path.resolve(root)])).digest('hex')
 const limit = 220 * 1024 * 1024
 async function body(req) {
   check(req.headers['content-type'] === 'application/json', 'JSON required.', 415)
@@ -52,6 +55,10 @@ export async function serve(agentTools, { root = path.join(base, 'library'), por
         'Local requests only.',
         403
       )
+      if (req.method === 'HEAD' && req.url === '/studio') {
+        res.writeHead(204, { 'X-Kanadeus-Instance': instance(root) }).end()
+        return
+      }
       if (req.method === 'GET' && req.url === '/') {
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
         res.end(html)
@@ -90,13 +97,31 @@ export async function serve(agentTools, { root = path.join(base, 'library'), por
 }
 export async function start(serve) {
   if (!process.argv[1] || pathToFileURL(process.argv[1]).href !== import.meta.url) return
-  const { url } = await serve({
-    port: Number(process.env.KANADEUS_PORT || 4317),
-    root: process.env.KANADEUS_HOME ? path.resolve(process.env.KANADEUS_HOME) : undefined,
-  })
-  console.log(
-    'Kanadeus is ready at ' + url + '\nKeep this window open while you work. Press Ctrl+C to stop.'
-  )
+  const port = Number(process.env.KANADEUS_PORT || 4317)
+  const root = path.resolve(process.env.KANADEUS_HOME || path.join(base, 'library'))
+  let url
+  try {
+    const desk = await serve({ port, root })
+    url = desk.url
+    console.log('Kanadeus is ready at ' + url + '\nKeep this window open while you work. Press Ctrl+C to stop.')
+  } catch (error) {
+    if (error.code === 'EACCES' && error.syscall === 'listen') {
+      console.error('Cannot listen on port ' + port + '. Set KANADEUS_PORT to an available port and try again.')
+      process.exitCode = 1
+      return
+    }
+    if (error.code !== 'EADDRINUSE') throw error
+    url = 'http://' + host + ':' + port + '/'
+    const probe = await fetch(url + 'studio', {
+      method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(1500),
+    }).catch(() => null)
+    if (probe?.status !== 204 || probe.headers.get('x-kanadeus-instance') !== instance(root)) {
+      console.error('Port ' + port + ' is in use. Check the first studio window or set KANADEUS_PORT to a free port.')
+      process.exitCode = 1
+      return
+    }
+    console.log('Kanadeus is already running at ' + url + '\nKeep the original launcher window open.')
+  }
   if (
     process.platform === 'win32' &&
     process.argv.includes('--open') &&

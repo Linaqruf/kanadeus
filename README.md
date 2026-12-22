@@ -31,6 +31,8 @@ You need [Node.js 24 with npm](https://nodejs.org/) and a coding agent that can 
 
 **Beta limits** · The studio exports Iki models (`.iki`). It cannot export Cubism or VTube Studio models. Large turns and new hand poses can require another reference.
 
+To share a review, use **Save project file** and check the artwork and notes before sending the `.kanadeus` file. The recipient chooses **Open project**. For a standalone `.iki`, open its commission in Studio.html or prepare a brief with the original PNG, then choose **Import take** during review.
+
 ### Describe one moment
 
 Start with **Artist self-review**. One request covers the drawing and the rig. **Match illustration** keeps the full frame.
@@ -63,7 +65,7 @@ Start with **Artist self-review**. One request covers the drawing and the rig. *
 3. In your agent, open the folder shown in the brief.
 4. In Kanadeus, choose **Copy request**. Paste it into the agent chat.
 
-The drawing and rig appear in your PC library automatically.
+The drawing and rig appear in your PC library automatically. If you close the browser tab, run the launcher again. Keep the original terminal open. If another program uses port 4317, set `KANADEUS_PORT` to a free port before starting Kanadeus.
 
 </details>
 

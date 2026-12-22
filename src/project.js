@@ -127,7 +127,9 @@ export async function readArt(f, kind) {
 // A later rig supersedes feedback on an older rig, not on the drawing.
 // Editing a note puts it back into the next request.
 export function earlierNote(job, note) {
-  if (job.order?.workflow !== 'one-shot') return false
+  // New and edited notes stay open until included in a handoff. Projects
+  // from before this marker retain their existing take-count history.
+  if (job.order?.workflow !== 'one-shot' || note.pending) return false
   const at = job.takes.findIndex(t => t.id === note.asset)
   const count = note.takeCount ?? at + 1
   const kind = job.takes[at]?.kind || 'rig'

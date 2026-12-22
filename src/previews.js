@@ -1,4 +1,4 @@
-import { $, action, tag, safe } from './ui.js'
+import { $, action, tag, safe, writingNote } from './ui.js'
 import { asset } from './project.js'
 import { thumbnail } from './library.js'
 import * as stage from './stage.js'
@@ -157,7 +157,7 @@ export function previews({ library, original, restore }) {
           seen === recent.key || library().updates().history.at(-1)?.key !== recent.key) return
       seen = recent.key
       await display(recent, true)
-    })()
+    }, writingNote)()
   }
   $('comparePreview').onclick = () => {
     const on = $('divider').hidden

@@ -350,7 +350,7 @@ export function assignment(c) {
               (c.facial ? ', "facial" for expression clarity and eye or lip timing' : '')
             : ' or "rigger" for motion'
           : '') +
-        '. Identify the defect and retest. A further rejection after two corrections puts the job on hold.'
+        '. Identify the defect and retest. After two corrections the client can approve the current take or export the project with notes.'
       : '',
   ]
     .filter(Boolean)

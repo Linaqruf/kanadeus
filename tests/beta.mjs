@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
+import { promisify } from 'node:util'
 import { checkStorage } from './storage.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
 import { chromium } from 'playwright-core'
@@ -299,6 +300,7 @@ async function visit(p, compact) {
   await go()
   assert.equal(await p.innerText('#lessonTitle'), 'Your turn')
   assert.match(await p.innerText('#lesson .spoken'), /first commission.*Artist self-review.*drawing and moving rig/)
+  assert.match(await p.innerText('#lesson .spoken'), compact ? /Copy request/ : /Copy agent request/)
   assert.match(await p.innerText('#lesson .coaching'), compact ? /PC library/ : /ZIP[\s\S]*Start Kanadeus.cmd/)
   await shot('your-turn')
   await p.click('#lesson .setupAgent')
@@ -435,6 +437,15 @@ try {
   await p.close()
   console.log('PASS · damaged offline draft preserved and backup opened')
   const single = await open(url('Studio.html'), 1366, 768)
+  await single.evaluate(() => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(new File(['{}'], 'example.iki'))
+    document.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer }))
+  })
+  await single.waitForSelector('#toast:visible')
+  assert.match(await single.innerText('#toast'), /Open project.*\.kanadeus.*Import take/)
+  await single.reload()
+  await single.waitForSelector('body[data-ready]')
   await single.setInputFiles('#inputArt', fixture)
   await single.waitForSelector('#loaded')
   await onScreen(single, '#options summary')
@@ -584,22 +595,26 @@ try {
     'Pass the full, unzoomed height to the repair artist'
   )
   await single.click('#close')
+  await single.fill('#note', 'Keep the collar attached too.')
+  await single.click('#post')
   await single.setInputFiles('#inputProof', { ...fixture, name: 'Revised.png' })
   await single.waitForFunction(() => document.querySelector('#notes').textContent.includes('Earlier note'))
-  assert.equal(await single.innerText('#brief'), 'Agent brief')
+  assert.equal(await single.innerText('#brief'), 'Return with notes')
+  assert.doesNotMatch(await single.locator('.entry').filter({hasText:'collar'}).innerText(), /Earlier note/)
   await single.fill('#note', 'New note for the revised art.')
   await single.click('#brief')
   await single.getByText('Keep note and continue').click()
   await single.waitForSelector('.proofNote')
-  assert.equal(await single.locator('.proofNote').count(), 1)
-  assert.match(await single.innerText('.proofNote'), /New note/)
+  assert.equal(await single.locator('.proofNote').count(), 2)
+  assert.match(await single.locator('.proofNote').first().innerText(), /New note/)
+  assert.match(await single.locator('.proofNote').last().innerText(), /collar/)
   assert.match(await single.inputValue('[aria-label="Agent instructions"]'), /Earlier context only/)
   await single.click('#close')
   await single.click('#guide')
   await single.getByText('Replay Kanade’s lesson').click()
   await single.waitForSelector('#lesson[open]')
   await single.click('#lesson .leave')
-  assert.equal(await single.locator('#notes .entry').count(), 2)
+  assert.equal(await single.locator('#notes .entry').count(), 3)
   await single.close()
   console.log(
     'PASS · self-review repair reuses existing folder and carries feedback without a second tool kit'
@@ -662,6 +677,15 @@ try {
   console.log('PASS · portrait feedback retains the exact detail across aspect ratios')
   const local = await serve({ root: path.join(library, 'orders'), port: 0 })
   server = local.server
+  const reopen = home => promisify(execFile)(process.execPath, [path.join(root, 'start.mjs'), '--open'], {
+    env: { ...process.env, KANADEUS_NO_OPEN: '1', KANADEUS_HOME: home, KANADEUS_PORT: String(server.address().port) },
+    windowsHide: true, timeout: 7000,
+  })
+  const second = await reopen(path.join(library, 'orders'))
+  assert.match(second.stdout, /already running/)
+  assert.ok(second.stdout.includes(local.url))
+  await assert.rejects(reopen(path.join(library, 'another')), e => e.code === 1 && e.stderr.includes('KANADEUS_PORT'))
+  console.log('PASS · repeat launch returns to the same installation and refuses a different library')
   const mobile = await open(local.url, 375, 812)
   await visit(mobile, true)
   await mobile.close()
@@ -1012,6 +1036,54 @@ async function checkJourney(url, painting, layers) {
   await p.click('#reopenReview')
   await p.waitForSelector('#acceptRig')
   assert.equal(state().job.accepted, null)
+  await p.click('#requestChanges')
+  await p.fill('#note', 'Let the ears settle.')
+  await p.click('#post')
+  await p.click('#finishActions #brief')
+  await p.waitForSelector('code.workFolder')
+  await p.click('#close')
+  const repair = read('session.json').ticket
+  assert.equal(run(repair, 'begin').status, 0)
+  fs.copyFileSync(file('shape.layers.json'), file('repair.layers.json'))
+  fs.copyFileSync(file('shape.iki'), file('repair.iki'))
+  p.removeAllListeners('dialog')
+  const confirmImport = p.waitForEvent('dialog')
+  p.once('dialog', d => d.dismiss())
+  await p.setInputFiles('#inputProof', file('repair.iki'))
+  assert.match((await confirmImport).message(), /withdraw the active request/)
+  assert.equal(state().ticket, repair)
+  await p.fill('#note', 'Another draft')
+  assert.equal(run(repair, 'finish', 'repair.layers.json', 'repair.iki').status, 0)
+  await p.waitForFunction(() => document.querySelector('#detail').textContent.includes('Finish your note'))
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'note')
+  await p.keyboard.type(' in progress')
+  await p.keyboard.press('Tab')
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'returnPin')
+  await p.waitForTimeout(1650)
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'returnPin')
+  assert.equal(state().job.takes.length, 2)
+  await p.keyboard.press('Tab')
+  await p.keyboard.press('Tab')
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'post')
+  const pinned = state().job.pin.asset
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('#acceptRig')
+  assert.equal(state().job.notes[0].asset, pinned)
+  assert.equal(state().job.notes[0].text, 'Another draft in progress')
+  assert.match(await p.innerText('#notes'), /Earlier note/)
+  assert.doesNotMatch(await p.locator('.entry').filter({hasText:'Another draft'}).innerText(), /Earlier note/)
+  await p.click('#finishActions #brief')
+  await p.waitForSelector('code.workFolder')
+  assert.equal(await p.locator('.proofNote').count(), 1)
+  assert.match(await p.innerText('.proofNote'), /Another draft in progress/)
+  const feedback = JSON.parse(fs.readFileSync(file('brief.txt'), 'utf8').trim().split('\n').at(-1))
+  assert.equal(feedback.find(n => n.text === 'Another draft in progress').status, undefined)
+  assert.match(feedback.find(n => n.text === 'Let the ears settle.').status, /Earlier context only/)
+  await p.click('#close')
+  p.on('dialog', d => d.accept())
+  await p.click('#cancelRequest')
+  await p.waitForSelector('#acceptRig')
+  console.log('PASS · cancelled import retains the agent request, delivery waits through Keep note')
   await p.close()
   console.log('PASS · phase reports, pause and overtime, rig inspection, reduced motion, withdrawal, acceptance and library return')
   await checkMotionReview(painting, layers, read('shape.iki'))
@@ -1059,6 +1131,58 @@ async function checkMotionReview(painting, layers, model) {
     { reader: 'Fixture', observation: 'Test routing', guesses: ['?', '?'], sheet: hash },
   ] }
   job.view = 'facial'
+  for (const art of [false, true]) {
+    const r = await open(url('Studio.html'), 1366, 810)
+    const exhausted = structuredClone(job)
+    const h = exhausted.order.history
+    const reviewer = art ? 'artReview' : 'motionReview'
+    const role = art ? 'retoucher' : 'facial'
+    if (art) {
+      h.length = 3
+      exhausted.takes.length = 2
+      exhausted.decision = []
+    }
+    const revision = () => ({
+      ...reply(reviewer, h.length + 1, exhausted.takes.at(-1).name), outcome: 'revise', returnTo: role,
+    })
+    function recordReturn() {
+      const prev = exhausted.takes.at(-1)
+      h.push(revision())
+      exhausted.decision.push({ asset: prev.id, hash: prev.hash, turn: h.length, reference: job.source.id, outcome: 'revise' })
+    }
+    for (const id of ['more1', 'more2']) {
+      recordReturn()
+      const turn = h.length + 1, name = id + (art ? '.layers.json' : '.iki')
+      exhausted.takes.push({ ...exhausted.takes.at(-1), id, name, turn })
+      const evidence = [name, id + '/report.json']
+      if (!art) evidence.push(id + '/17-faces.png', id + '/locked-votes.json')
+      h.push({ ...reply(role, turn, ...evidence), proof: history[art ? 2 : 7].proof })
+      exhausted.view = id
+    }
+    const load = async () => r.setInputFiles('#inputProject', {
+      name: 'Review.kanadeus', mimeType: 'application/json', buffer: Buffer.from(await bundle(exhausted)),
+    })
+    await load()
+    await r.waitForSelector('#checkpoint')
+    assert.match(await r.innerText('#summary'), /No revisions left/)
+    assert.ok(!await r.isVisible('#brief'))
+    await r.fill('#note', 'Keep this finding')
+    await r.click('#post')
+    assert.doesNotMatch(await r.innerText('#checkpoint'), /Return|Request changes/)
+    assert.ok(!await r.isVisible('#returnTo'))
+    assert.doesNotMatch(await r.innerText('#decision'), /Return to layer artist/)
+    await r.setInputFiles('#inputReply', {
+      name: 'extra.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(revision())),
+    })
+    await r.waitForFunction(() => document.querySelector('#toast').textContent.includes('No revisions left'))
+    recordReturn()
+    await load()
+    await r.getByText('Reopen last review', { exact: true }).click()
+    await r.getByText(art ? 'Approve drawing' : 'Approve motion', { exact: true }).click()
+    await r.waitForFunction(step => document.querySelector('#phaseIndex').textContent === step, art ? 'Step 5 of 10' : 'Step 10 of 10')
+    await r.close()
+  }
+  console.log('PASS · final art and motion approvals, manual reply guard and recovery of older held files')
   await p.emulateMedia({ reducedMotion: 'no-preference' })
   await p.setInputFiles('#inputProject', {
     name: 'Guided.kanadeus', mimeType: 'application/json', buffer: Buffer.from(await bundle(job)),
