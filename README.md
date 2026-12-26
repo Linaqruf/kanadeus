@@ -104,8 +104,6 @@ If this little studio helps you make something, I’d love to see it. A credit, 
 - **Studio code and tools** · [Apache 2.0](LICENSE). Keep the [notices](NOTICE) and mark modified files when sharing code. [Iki](https://github.com/zeikar/iki) uses the [MIT license](IKI-LICENSE.txt). The HTML players include software notices.
 - **Kanade** · Her [artwork terms](ARTWORK.md) welcome credited fan projects, indie goods and monetized videos. Ask first for corporate campaigns or products featuring her.
 
-> [Kanade from Kanadeus, by Linaqruf](https://github.com/Linaqruf/kanadeus)
-
 [Report a problem](https://github.com/Linaqruf/kanadeus/issues) · [Contribute](CONTRIBUTING.md) · [Drawing and motion checklist](kit/FINISH.md)
 
 Keep private artwork, project files, local paths and account details out of public reports.
