@@ -45,7 +45,7 @@ To add a tool, list its path in the manifest and any npm command in [kit/scripts
 
 In both workspaces, the browser owns the current review. A take has its own ID so two revisions with identical pixels can have different notes. Each note refers to that ID, a moment and a crop. Opening a portable file checks its checksum first. All three sources of projects then pass through `validateProject`.
 
-**Offline ZIP.** The browser keeps one working copy in IndexedDB. The client downloads an assignment and imports the result. A portable project carries the artwork and review history. The artist keeps editable source files in the work folder.
+**Offline ZIP.** The browser keeps one working copy in IndexedDB. All tabs share it, so a tab pauses autosave when another one has saved a newer copy. The client downloads an assignment and imports the result. A portable project carries the artwork and review history. The artist keeps editable source files in the work folder.
 
 **PC library.** The browser sends the brief to the local server. The server writes a ticket and prepares a work folder. The client gives the ticket to their agent. The worker can share a PNG or an embedded Iki rig with a status update. The browser checks for updates while the review is open. Previews stay in the library. The studio never starts a paid agent on its own.
 

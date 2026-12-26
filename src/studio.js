@@ -111,9 +111,24 @@ async function persist(strict = false, previous) {
     await local('put', job)
     savedNumber = Math.max(savedNumber, edit)
     if (edit === editNumber && autosave) $('saveState').textContent = 'Draft saved locally'
-  } catch {
+  } catch (e) {
+    if (e.status === 409) return keepNewerCopy()
     $('saveState').textContent = 'Save a file to keep this session'
   }
+}
+function pauseAutosave() {
+  autosave = false
+  $('clear').textContent = 'Resume autosave'
+  $('saveState').textContent = 'Session only'
+}
+function keepNewerCopy() {
+  pauseAutosave()
+  modal(
+    'Another tab has a newer copy',
+    'Autosave is paused in this tab to preserve it. Reload this page to continue with the newer copy.',
+    'To keep what you see here, save a project file first. Resume autosave replaces the newer copy with this one.',
+    action('Save project file', save, 'primary')
+  )
 }
 function changed(immediate = false) {
   if (!autosave) return
@@ -143,10 +158,15 @@ $('clear').onclick = safe(async () => {
     clearTimeout(wait)
     wait = null
     autosave = false
-    await local('delete')
-    $('clear').textContent = 'Resume autosave'
-    $('saveState').textContent = 'Session only'
+    try {
+      await local('delete')
+    } catch (e) {
+      if (e.status !== 409) throw e
+      return keepNewerCopy()
+    }
+    pauseAutosave()
   } else {
+    await local('claim')
     autosave = true
     $('clear').textContent = 'Clear local copy'
     await persist()
@@ -1168,9 +1188,7 @@ async function start() {
   } catch (e) {
     // Do not overwrite a damaged working copy on the next keystroke.
     job = initial()
-    autosave = false
-    $('clear').textContent = 'Resume autosave'
-    $('saveState').textContent = 'Session only'
+    pauseAutosave()
     await show()
     modal(
       'Could not restore the local copy',

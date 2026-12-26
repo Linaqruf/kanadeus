@@ -111,8 +111,8 @@ g.fillStyle = '#b86745'
 g.fillRect(90, 100, 332, 450)
 const png = art.toBuffer('image/png')
 const fixture = { name: 'Test shape.png', buffer: png, mimeType: 'image/png' }
-async function open(location, width, height) {
-  const p = await browser.newPage({
+async function open(location, width, height, tabs) {
+  const p = tabs ? await tabs.newPage() : await browser.newPage({
     viewport: { width, height },
     acceptDownloads: true,
     reducedMotion: 'reduce',
@@ -209,6 +209,47 @@ async function checkConflict(url) {
   await second.waitForSelector('body[data-ready]')
   assert.equal(await second.inputValue('#direction'), 'Three')
   console.log('PASS · two-tab conflicts preserve canceled edits and allow explicit recovery')
+}
+
+// Studio.html keeps one working copy for every tab of this browser.
+async function checkTabs() {
+  const tabs = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' })
+  const tab = () => open(url('Studio.html'), 1366, 768, tabs)
+  const saved = (page) =>
+    page.waitForFunction(() => document.querySelector('#saveState').textContent === 'Draft saved locally')
+  const stored = async () => {
+    const page = await tab()
+    const text = await page.inputValue('#direction')
+    await page.close()
+    return text
+  }
+  const first = await tab()
+  await first.fill('#direction', 'One')
+  await saved(first)
+  const second = await tab()
+  assert.equal(await second.inputValue('#direction'), 'One')
+  for (const text of ['Two', 'Two, continued']) {
+    await second.fill('#direction', text)
+    await saved(second)
+  }
+  await first.fill('#direction', 'Stale draft')
+  await first.waitForFunction(() => !/^Saving/.test(document.querySelector('#saveState').textContent))
+  assert.equal(await stored(), 'Two, continued', 'A stale tab must not replace a newer copy')
+  assert.equal(await first.innerText('#modalTitle'), 'Another tab has a newer copy')
+  assert.equal(await first.innerText('#saveState'), 'Session only')
+  const backup = await download(first, () => first.locator('#content').getByText('Save project file', { exact: true }).click())
+  assert.ok(backup.includes('Stale draft'))
+  await first.click('#close')
+  assert.equal(await first.inputValue('#direction'), 'Stale draft')
+  // Resuming is the client's explicit choice to replace the other copy.
+  await first.click('#clear')
+  await saved(first)
+  assert.equal(await stored(), 'Stale draft')
+  await second.click('#clear')
+  await second.waitForSelector('#modal[open]')
+  assert.equal(await stored(), 'Stale draft', 'Clearing a stale tab must not delete a newer copy')
+  await tabs.close()
+  console.log('PASS · a second tab cannot silently replace the offline working copy')
 }
 
 async function onScreen(p, selector) {
@@ -436,6 +477,7 @@ try {
   await p.waitForSelector('#heading')
   await p.close()
   console.log('PASS · damaged offline draft preserved and backup opened')
+  await checkTabs()
   const single = await open(url('Studio.html'), 1366, 768)
   await single.evaluate(() => {
     const dataTransfer = new DataTransfer()

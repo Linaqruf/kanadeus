@@ -351,7 +351,10 @@ function getDB() {
     request.onerror = () => reject(request.error)
   })
 }
-let db
+// Every tab shares that copy and signs what it saves. Once another tab has
+// saved, this one has to read ('get') or take over ('claim') before it writes.
+let db, seen
+let signature = crypto.randomUUID()
 export async function local(op, p) {
   db ??= getDB().catch((err) => {
     db = null
@@ -359,11 +362,27 @@ export async function local(op, p) {
   })
   const connection = await db
   return new Promise((resolve, reject) => {
-    const tx = connection.transaction('work', op === 'get' ? 'readonly' : 'readwrite'),
+    const reading = op === 'get' || op === 'claim'
+    const tx = connection.transaction('work', reading ? 'readonly' : 'readwrite'),
       store = tx.objectStore('work')
-    const req =
-      op === 'put' ? store.put(p, 'last') : op === 'delete' ? store.delete('last') : store.get('last')
-    tx.oncomplete = () => resolve(req.result)
-    tx.onabort = tx.onerror = () => reject(tx.error)
+    const saved = store.get('signature')
+    const copy = op === 'get' ? store.get('last') : null
+    let stale = false
+    // Compare and write in one transaction so no other tab can get in between.
+    saved.onsuccess = () => {
+      if (reading) {
+        seen = saved.result
+        signature = crypto.randomUUID()
+        return
+      }
+      stale = saved.result !== seen && saved.result !== signature
+      if (stale) return tx.abort()
+      store.put(signature, 'signature')
+      if (op === 'put') store.put(p, 'last')
+      else store.delete('last')
+    }
+    tx.oncomplete = () => resolve(copy?.result)
+    tx.onabort = tx.onerror = () =>
+      reject(stale ? Object.assign(Error('Another tab has a newer copy.'), { status: 409 }) : tx.error)
   })
 }
