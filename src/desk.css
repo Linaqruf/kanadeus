@@ -964,7 +964,7 @@ dialog:has(.retouchProof) {
     width: min(360px, 100%);
   }
   #rail {
-    padding-inline: 23px;
+    padding-inline: 21px;
   }
   #transport {
     bottom: 14px;
