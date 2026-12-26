@@ -67,6 +67,8 @@ Start with **Artist self-review**. One request covers the drawing and the rig. *
 
 The drawing and rig appear in your PC library automatically. If you close the browser tab, run the launcher again. Keep the original terminal open. If another program uses port 4317, set `KANADEUS_PORT` to a free port before starting Kanadeus.
 
+On Linux, [build from source](docs/build.md) and run `./dist/linux/start-kanadeus.sh` instead.
+
 </details>
 
 <details>
