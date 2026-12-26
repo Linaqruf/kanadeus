@@ -677,7 +677,7 @@ try {
   console.log('PASS · portrait feedback retains the exact detail across aspect ratios')
   const local = await serve({ root: path.join(library, 'orders'), port: 0 })
   server = local.server
-  const reopen = home => promisify(execFile)(process.execPath, [path.join(root, 'start.mjs'), '--open'], {
+  const reopen = (home, folder = root) => promisify(execFile)(process.execPath, [path.join(folder, 'start.mjs'), '--open'], {
     env: { ...process.env, KANADEUS_NO_OPEN: '1', KANADEUS_HOME: home, KANADEUS_PORT: String(server.address().port) },
     windowsHide: true, timeout: 7000,
   })
@@ -685,6 +685,10 @@ try {
   assert.match(second.stdout, /already running/)
   assert.ok(second.stdout.includes(local.url))
   await assert.rejects(reopen(path.join(library, 'another')), e => e.code === 1 && e.stderr.includes('KANADEUS_PORT'))
+  // Node resolves a junction for the module but not for the command line.
+  const linked = path.join(library, 'linked')
+  fs.symlinkSync(root, linked, 'junction')
+  assert.match((await reopen(path.join(library, 'orders'), linked)).stdout, /already running/, 'Start from a linked folder')
   console.log('PASS · repeat launch returns to the same installation and refuses a different library')
   const mobile = await open(local.url, 375, 812)
   await visit(mobile, true)
