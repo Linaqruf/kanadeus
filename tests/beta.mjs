@@ -97,12 +97,14 @@ if (process.platform === 'win32') {
 }
 const channel = process.argv[3] || 'chrome'
 assert.ok(['chrome', 'msedge'].includes(channel), 'Choose chrome or msedge')
+// The kit's review tools read the same variable. An explicit channel wins.
+const executablePath = !process.argv[3] && process.env.KANADEUS_BROWSER
 const browser = await chromium.launch({
-  channel,
+  ...(executablePath ? { executablePath } : { channel }),
   headless: true,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 })
-console.log(channel, browser.version())
+console.log(executablePath || channel, browser.version())
 const errors = []
 let server
 const art = createCanvas(512, 640)

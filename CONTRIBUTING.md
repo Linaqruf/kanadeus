@@ -25,7 +25,7 @@ npm run build
 npm test
 ```
 
-For Edge, replace the last command with `npm test -- dist/windows msedge`. If a check was unavailable, say which one. For a documentation edit, checking the instructions and links is usually enough.
+For Edge, replace the last command with `npm test -- dist/windows msedge`. Without Chrome or Edge, set `KANADEUS_BROWSER` to the path of another Chromium browser. If a check was unavailable, say which one. For a documentation edit, checking the instructions and links is usually enough.
 
 ## Sharing your contribution
 
