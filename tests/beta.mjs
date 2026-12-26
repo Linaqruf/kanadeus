@@ -677,8 +677,8 @@ try {
   console.log('PASS · portrait feedback retains the exact detail across aspect ratios')
   const local = await serve({ root: path.join(library, 'orders'), port: 0 })
   server = local.server
-  const reopen = (home, folder = root) => promisify(execFile)(process.execPath, [path.join(folder, 'start.mjs'), '--open'], {
-    env: { ...process.env, KANADEUS_NO_OPEN: '1', KANADEUS_HOME: home, KANADEUS_PORT: String(server.address().port) },
+  const reopen = (home, folder = root, port = server.address().port) => promisify(execFile)(process.execPath, [path.join(folder, 'start.mjs'), '--open'], {
+    env: { ...process.env, KANADEUS_NO_OPEN: '1', KANADEUS_HOME: home, KANADEUS_PORT: String(port) },
     windowsHide: true, timeout: 7000,
   })
   const second = await reopen(path.join(library, 'orders'))
@@ -689,6 +689,8 @@ try {
   const linked = path.join(library, 'linked')
   fs.symlinkSync(root, linked, 'junction')
   assert.match((await reopen(path.join(library, 'orders'), linked)).stdout, /already running/, 'Start from a linked folder')
+  await assert.rejects(reopen(path.join(library, 'orders'), root, '"4317"'), e =>
+    e.code === 1 && /KANADEUS_PORT.*without quotes/.test(e.stderr) && !e.stderr.includes('    at '))
   console.log('PASS · repeat launch returns to the same installation and refuses a different library')
   const mobile = await open(local.url, 375, 812)
   await visit(mobile, true)

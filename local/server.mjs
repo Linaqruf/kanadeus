@@ -99,6 +99,11 @@ export async function serve(agentTools, { root = path.join(base, 'library'), por
 export async function start(serve) {
   if (!started(import.meta.url)) return
   const port = Number(process.env.KANADEUS_PORT || 4317)
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    console.error('KANADEUS_PORT is ' + process.env.KANADEUS_PORT + '. Use a number up to 65535 without quotes.')
+    process.exitCode = 1
+    return
+  }
   const root = path.resolve(process.env.KANADEUS_HOME || path.join(base, 'library'))
   let url
   try {
