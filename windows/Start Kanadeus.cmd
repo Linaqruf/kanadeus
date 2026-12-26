@@ -17,7 +17,8 @@ if errorlevel 1 (
 )
 exit /b 0
 :missing
-echo Install Node.js 24 from https://nodejs.org and reopen this launcher.
+echo Install Node.js 24 with npm from https://nodejs.org/en/download
+echo Choose 24.x LTS from the version menu, then reopen this launcher.
 echo You can open Studio.html directly to try the studio without Node.js.
 pause
 exit /b 1

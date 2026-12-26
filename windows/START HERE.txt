@@ -2,12 +2,14 @@ Kanadeus v0.1 beta for Windows
 
 TRY THE OFFLINE LESSON
 1. Extract the ZIP into a folder you can write to.
-2. Open Studio.html in Chrome or Edge. Choose Learn with Kanade.
+2. Open Studio.html in Chrome or Edge. Choose Learn with Kanade,
+   then Play first take.
 3. After the knocks, pin an ear. Choose Keep note, then Return with
    notes to compare the takes. No account or agent needed.
 
 BRING YOUR OWN PNG
-You need Node.js 24 with npm (https://nodejs.org/) and a coding agent
+At https://nodejs.org/en/download choose 24.x LTS from the version
+menu and install Node.js with npm. You also need a coding agent
 that can see images, edit files and run commands on your PC.
 The first install can require internet access.
 

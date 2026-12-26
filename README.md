@@ -7,7 +7,7 @@
 > Someone’s knocking. See those ears on my beret? They missed their cue.  
 > Want to direct my second take?
 
-**[Download the Windows beta](https://github.com/Linaqruf/kanadeus/releases/download/v0.1-beta/Kanadeus-v0.1-beta-Windows.zip)** · [Release notes and checksum](https://github.com/Linaqruf/kanadeus/releases) · [Build from source](docs/build.md)
+**[Try it in your browser](https://kanadeus.com/)** · **[Download the Windows beta](https://github.com/Linaqruf/kanadeus/releases/download/v0.1-beta/Kanadeus-v0.1-beta-Windows.zip)** · [Release notes and checksum](https://github.com/Linaqruf/kanadeus/releases) · [Build from source](docs/build.md)
 
 Direct a scene from one illustration. Your coding agent draws the layers and builds the rig. Pause on any frame to pin a note where you want a change.
 
@@ -16,7 +16,7 @@ Direct a scene from one illustration. Your coding agent draws the layers and bui
 The lesson runs offline with two prepared takes. You can try it without an account, an agent or your own art.
 
 1. Extract the Windows ZIP into a folder you can write to.
-2. Open **Studio.html** in Chrome or Edge. Choose **Learn with Kanade**.
+2. Open **Studio.html** in Chrome or Edge. Choose **Learn with Kanade**, then **Play first take**.
 3. After the knocks, pin an ear on her beret. Choose **Keep note**, then **Return with notes** to compare both takes.
 
 ![In the lesson, a pin marks Kanade’s beret. The note asks “Can her ears hear it first?”](docs/studio.png)
@@ -25,7 +25,7 @@ The lesson runs offline with two prepared takes. You can try it without an accou
 
 ![Give your coding agent a PNG and a brief from Kanadeus. Bring the layers and rig back to Kanadeus for review.](docs/commission.svg)
 
-You need [Node.js 24 with npm](https://nodejs.org/) and a coding agent that can see images, edit files and run commands. The first install can require internet access.
+On the [Node.js download page](https://nodejs.org/en/download), choose **24.x LTS** from the version menu and install it with npm. You’ll also need a coding agent that can see images, edit files and run commands. The first install can require internet access.
 
 **Before you send anything**, make sure you can adapt the artwork and share it with your tools. Agree on AI use and credit with the artist or client. Your agent or image service can send files to its provider. Check privacy settings and fees. The time target does not cap charges.
 
