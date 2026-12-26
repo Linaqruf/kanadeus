@@ -178,6 +178,7 @@ body:not([data-ready]) :is(#review, #stage.studying) { visibility: hidden }
   justify-content: flex-start;
   gap: 12px;
   flex-wrap: wrap;
+  scroll-margin-bottom: 12px;
 }
 #returnPin,
 #removePin {

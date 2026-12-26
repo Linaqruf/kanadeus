@@ -545,6 +545,8 @@ try {
   const viewingHeight = await single.evaluate(() => window.pinnedHeight)
   assert.ok(viewingHeight > 0, 'Measure a visible portrait at pin time')
   await single.waitForSelector('#pin:visible')
+  await onScreen(single, '#note')
+  await onScreen(single, '#post')
   assert.ok(
     await single.evaluate(() => {
       const pin = document.querySelector('#pin'),
@@ -649,6 +651,7 @@ try {
   await cropped.keyboard.press('Enter')
   await cropped.waitForSelector('#note:focus')
   await onScreen(cropped, '#note')
+  await onScreen(cropped, '#post')
   await cropped.setViewportSize({ width: 1366, height: 768 })
   await cropped.click('#hold')
   await cropped.waitForSelector('#crop:visible')
@@ -1010,6 +1013,8 @@ async function checkJourney(url, painting, layers) {
   assert.match(await p.innerText('#takeCheck'), /test motion.*below the guide/)
   assert.match(await p.innerText('#inventoryInfo'), /1 rig part · 1 control/)
   await p.click('#requestChanges')
+  await onScreen(p, '#note')
+  await onScreen(p, '#post')
   await p.fill('#note', 'More time on the turn')
   await p.click('#post')
   await p.waitForSelector('#finishActions #brief')

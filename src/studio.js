@@ -1,7 +1,7 @@
 import { renderReview } from './review.js'
 import { progress, stopClock } from './progress.js'
 import { lesson } from './resources.js'
-import { $, tag, action, message, safe, modal, download, getAsset, focusDesk } from './ui.js'
+import { $, tag, action, message, safe, modal, download, getAsset, focusDesk, showNote } from './ui.js'
 import { createLibrary } from './library.js'
 import { previews } from './previews.js'
 import { welcome } from './lesson.js'
@@ -535,7 +535,7 @@ $('exportProject').onclick = () => $('download').click()
 $('another').onclick = () => $('new').click()
 function requestChanges() {
   focusDesk($('note'))
-  $('note').scrollIntoView({ block: 'nearest' })
+  showNote()
 }
 $('requestChanges').onclick = requestChanges
 const canImport = (s, kind) =>
@@ -970,7 +970,9 @@ stage.events((pin) => {
   job.pin = pin
   renderAnchor()
   changed()
-  if (!compact.matches) $('note').focus({ preventScroll: true })
+  if (compact.matches) return
+  $('note').focus({ preventScroll: true })
+  showNote()
 })
 $('note').oninput = () => {
   if (!job.pin && $('note').value) {
