@@ -223,31 +223,51 @@ async function checkTabs() {
     await page.close()
     return text
   }
+  const conflict = async (page, title) => {
+    await page.waitForSelector('#modal[open]')
+    assert.equal(await page.innerText('#modalTitle'), title)
+    assert.equal(await page.innerText('#saveState'), 'Session only')
+  }
+  const settled = (page) =>
+    page.waitForFunction(() => !/^Saving/.test(document.querySelector('#saveState').textContent))
   const first = await tab()
   await first.fill('#direction', 'One')
   await saved(first)
+  // The second tab opens a copy that the first one then saves again.
   const second = await tab()
   assert.equal(await second.inputValue('#direction'), 'One')
-  for (const text of ['Two', 'Two, continued']) {
-    await second.fill('#direction', text)
-    await saved(second)
-  }
-  await first.fill('#direction', 'Stale draft')
-  await first.waitForFunction(() => !/^Saving/.test(document.querySelector('#saveState').textContent))
-  assert.equal(await stored(), 'Two, continued', 'A stale tab must not replace a newer copy')
-  assert.equal(await first.innerText('#modalTitle'), 'Another tab has a newer copy')
-  assert.equal(await first.innerText('#saveState'), 'Session only')
-  const backup = await download(first, () => first.locator('#content').getByText('Save project file', { exact: true }).click())
-  assert.ok(backup.includes('Stale draft'))
-  await first.click('#close')
-  assert.equal(await first.inputValue('#direction'), 'Stale draft')
-  // Resuming is the client's explicit choice to replace the other copy.
-  await first.click('#clear')
+  await first.fill('#direction', 'One, continued')
   await saved(first)
-  assert.equal(await stored(), 'Stale draft')
+  await second.fill('#direction', 'Stale draft')
+  await settled(second)
+  assert.equal(await stored(), 'One, continued', 'A stale tab must not replace a newer copy')
+  await conflict(second, 'Another tab has a newer copy')
+  const backup = await download(second, () => second.locator('#content').getByText('Save project file', { exact: true }).click())
+  assert.ok(backup.includes('Stale draft'))
+  await second.click('#close')
+  assert.equal(await second.inputValue('#direction'), 'Stale draft')
+  // Resuming is the client's explicit choice to replace the other copy.
   await second.click('#clear')
-  await second.waitForSelector('#modal[open]')
-  assert.equal(await stored(), 'Stale draft', 'Clearing a stale tab must not delete a newer copy')
+  await saved(second)
+  assert.equal(await stored(), 'Stale draft')
+  const third = await tab()
+  await second.fill('#direction', 'Stale draft, continued')
+  await saved(second)
+  for (const page of [first, third]) {
+    await page.click('#clear')
+    await page.waitForFunction(() => document.querySelector('#clear').textContent === 'Resume autosave')
+    assert.equal(await stored(), 'Stale draft, continued', 'Clearing a stale tab must not delete a newer copy')
+    await conflict(page, 'Another tab has a newer copy')
+  }
+  // Clearing counts as a change too. Reloading would then open an empty project.
+  const fourth = await tab()
+  await second.click('#clear')
+  await second.waitForFunction(() => document.querySelector('#saveState').textContent === 'Session only')
+  await fourth.fill('#direction', 'Still here')
+  await settled(fourth)
+  assert.equal(await stored(), '', 'A stale tab must not bring back a cleared copy')
+  await conflict(fourth, 'Another tab cleared the local copy')
+  assert.doesNotMatch(await fourth.innerText('#content'), /Reload/)
   await tabs.close()
   console.log('PASS · a second tab cannot silently replace the offline working copy')
 }

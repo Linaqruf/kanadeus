@@ -112,7 +112,7 @@ async function persist(strict = false, previous) {
     savedNumber = Math.max(savedNumber, edit)
     if (edit === editNumber && autosave) $('saveState').textContent = 'Draft saved locally'
   } catch (e) {
-    if (e.status === 409) return keepNewerCopy()
+    if (e.status === 409) return keepOtherCopy(e.cleared)
     $('saveState').textContent = 'Save a file to keep this session'
   }
 }
@@ -121,12 +121,20 @@ function pauseAutosave() {
   $('clear').textContent = 'Resume autosave'
   $('saveState').textContent = 'Session only'
 }
-function keepNewerCopy() {
+function keepOtherCopy(cleared) {
   pauseAutosave()
   modal(
-    'Another tab has a newer copy',
-    'Autosave is paused in this tab to preserve it. Reload this page to continue with the newer copy.',
-    'To keep what you see here, save a project file first. Resume autosave replaces the newer copy with this one.',
+    ...(cleared
+      ? [
+          'Another tab cleared the local copy',
+          'Autosave is paused in this tab. Your project stays open here until you close or reload the page.',
+          'Save a project file to keep it. Resume autosave stores a local copy again.',
+        ]
+      : [
+          'Another tab has a newer copy',
+          'Autosave is paused in this tab to preserve it. Reload this page to continue with the newer copy.',
+          'To keep what you see here, save a project file first. Resume autosave replaces the newer copy with this one.',
+        ]),
     action('Save project file', save, 'primary')
   )
 }
@@ -162,7 +170,7 @@ $('clear').onclick = safe(async () => {
       await local('delete')
     } catch (e) {
       if (e.status !== 409) throw e
-      return keepNewerCopy()
+      return keepOtherCopy(e.cleared)
     }
     pauseAutosave()
   } else {

@@ -351,10 +351,9 @@ function getDB() {
     request.onerror = () => reject(request.error)
   })
 }
-// Every tab shares that copy and signs what it saves. Once another tab has
-// saved, this one has to read ('get') or take over ('claim') before it writes.
-let db, seen
-let signature = crypto.randomUUID()
+// Every tab shares that copy. Each save and each clear stores a new revision,
+// and a tab only writes over the revision it last read or wrote itself.
+let db, revision
 export async function local(op, p) {
   db ??= getDB().catch((err) => {
     db = null
@@ -365,24 +364,26 @@ export async function local(op, p) {
     const reading = op === 'get' || op === 'claim'
     const tx = connection.transaction('work', reading ? 'readonly' : 'readwrite'),
       store = tx.objectStore('work')
-    const saved = store.get('signature')
-    const copy = op === 'get' ? store.get('last') : null
-    let stale = false
+    const copy = op === 'get' ? store.get('last') : store.count('last')
+    const latest = store.get('revision')
+    let next, conflict
     // Compare and write in one transaction so no other tab can get in between.
-    saved.onsuccess = () => {
-      if (reading) {
-        seen = saved.result
-        signature = crypto.randomUUID()
-        return
+    latest.onsuccess = () => {
+      next = latest.result
+      if (reading) return
+      if (next !== revision) {
+        conflict = Object.assign(Error('Another tab changed the local copy.'), { status: 409, cleared: !copy.result })
+        return tx.abort()
       }
-      stale = saved.result !== seen && saved.result !== signature
-      if (stale) return tx.abort()
-      store.put(signature, 'signature')
+      next = crypto.randomUUID()
+      store.put(next, 'revision')
       if (op === 'put') store.put(p, 'last')
       else store.delete('last')
     }
-    tx.oncomplete = () => resolve(copy?.result)
-    tx.onabort = tx.onerror = () =>
-      reject(stale ? Object.assign(Error('Another tab has a newer copy.'), { status: 409 }) : tx.error)
+    tx.oncomplete = () => {
+      revision = next
+      resolve(copy.result)
+    }
+    tx.onabort = tx.onerror = () => reject(conflict || tx.error)
   })
 }
