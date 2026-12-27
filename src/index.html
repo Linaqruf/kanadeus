@@ -128,6 +128,21 @@
               aria-label="Rehearsal time"
             />
             <span class="end">0:10</span
+            ><button id="pace" aria-controls="paceMenu" aria-expanded="false">1×</button
+            ><div id="paceMenu" class="float" role="group" aria-label="Speed and loop" hidden>
+              <div class="row">
+                <span>Speed</span>
+                <button data-speed="1">1×</button><button data-speed="0.5">½×</button
+                ><button data-speed="0.25">¼×</button>
+              </div>
+              <div class="row">
+                <span>Loop</span>
+                <button id="loopFrom" title="Repeat from the current time">Start here</button
+                ><button id="loopTo" title="Repeat up to the current time">End here</button
+                ><button id="loopClear">Clear</button>
+              </div>
+              <small id="loopRange" role="status"></small>
+            </div
             ><button id="rest" title="Show neutral pose" aria-label="Rest, show neutral pose">
               <i data-icon="restart"></i><span>Rest</span>
             </button>

@@ -1,5 +1,6 @@
 import { IkiPlayer } from '@ikijs/engine'
 import { loadIkiModel } from '@ikijs/format'
+import { pacing } from './pace.js'
 import { poseAt, duration } from '../kit/src/acting.js'
 import { rehearse } from '../kit/src/dynamics.js'
 import { rigPreview } from './rig-preview.js'
@@ -49,6 +50,7 @@ let bounds = null
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const live = rigPreview(updatePin)
 export const dismissInspector = live.dismiss
+const pace = pacing(() => seconds)
 let zoom = 1,
   cx = 0.5,
   cy = 0.5,
@@ -295,12 +297,13 @@ function tick(now) {
   if (playing && model && current?.kind === 'rig' && !document.hidden) {
     const dt = prev ? Math.min((now - prev) / 1000, 0.1) : 0
     prev = now
-    seek((seconds + dt) % duration)
+    seek(pace.next(seconds, dt))
   }
   if (playing) frameRequest = requestAnimationFrame(tick)
 }
 $('play').onclick = () => {
   live.pause()
+  if (!playing && pace.begin(seconds) !== seconds) seek(pace.begin(seconds))
   state(!playing)
 }
 $('rest').onclick = reset
@@ -312,8 +315,10 @@ export async function load(asset, { frame = null, reference = null } = {}) {
   const wasIdle = live.running()
   live.dismiss()
   stop()
-  if (frame) takes.clear()
-  else if (current?.kind === 'rig') takes.set(current.id, { neutral, seconds, simulate, idle: wasIdle })
+  if (frame) {
+    takes.clear()
+    pace.reset()
+  } else if (current?.kind === 'rig') takes.set(current.id, { neutral, seconds, simulate, idle: wasIdle })
   const rig = asset.kind === 'rig'
   if (rig && active !== asset.id) {
     const parsed = loadIkiModel(asset.data)

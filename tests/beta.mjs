@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { checkStorage } from './storage.mjs'
+import { checkPace } from './pace.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
 import { chromium } from 'playwright-core'
 import { createCanvas } from '@napi-rs/canvas'
@@ -675,6 +676,7 @@ try {
   assert.equal(blue, 255)
   await cropped.close()
   console.log('PASS · portrait feedback retains the exact detail across aspect ratios')
+  await checkPace(await open(url('Studio.html'), 1366, 768), png)
   const local = await serve({ root: path.join(library, 'orders'), port: 0 })
   server = local.server
   const reopen = home => promisify(execFile)(process.execPath, [path.join(root, 'start.mjs'), '--open'], {
