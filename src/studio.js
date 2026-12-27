@@ -439,10 +439,14 @@ $('prepare').onclick = safe(async () => {
 function positionText(p) {
   if (!p) return ''
   const time = (p.neutral ? 'Neutral' : p.seconds.toFixed(2) + ' s') +
+    (p.until ? ' to ' + p.until.toFixed(2) + ' s' : '') +
     (p.physics === false ? ' · Physics off' : '')
   if (p.x == null) return time
-  const { x, y } = stage.artworkPoint(p, find(p.asset), job.source)
-  return time + ' · ' + Math.round(x * 100) + '%, ' + Math.round(y * 100) + '%'
+  const place = (point) => {
+    const { x, y } = stage.artworkPoint(point, find(p.asset), job.source)
+    return Math.round(x * 100) + '%, ' + Math.round(y * 100) + '%'
+  }
+  return time + ' · ' + place(p) + (p.to ? ' · Arrow to ' + place(p.to) : '')
 }
 function fileLabel(a) {
   if (!a) return 'Take'
@@ -868,10 +872,22 @@ async function importTakes(files) {
     message('That PNG matches your original. Ask your artist for the .layers.json drawing and .iki rig.')
 }
 const isSplit = () => $('hold').getAttribute('aria-pressed') === 'true'
+// While this is on, the next tap sets the arrow and keeps the pin.
+let aiming = false
 function renderAnchor() {
   const pin = job.pin
+  if (pin?.x == null) aiming = false
+  const timed = !!pin && !pin.neutral && find(pin.asset)?.kind === 'rig'
+  $('reach').hidden = pin?.x == null && !timed
+  $('arrowTo').hidden = pin?.x == null
+  $('arrowTo').setAttribute('aria-pressed', aiming)
+  $('arrowTo').textContent = aiming ? 'Cancel arrow' : pin?.to ? 'Remove arrow' : 'Add arrow'
+  $('endAt').hidden = !timed
+  $('endAt').textContent = pin?.until ? 'Remove end time' : 'Set end time'
   $('pin').textContent = nextNumber()
-  $('anchor').textContent = pin
+  $('anchor').textContent = aiming
+    ? 'Tap the artwork where the arrow should point.'
+    : pin
     ? (pin.neutral ? 'Draft' : 'Paused') + ' · ' + noteLabel(pin)
     : isSplit()
       ? 'Drag to compare. Turn off Split to place a pin.'
@@ -892,7 +908,7 @@ function restoreView(point) {
   if (paired !== stage.isPaired()) setPair(paired)
   stage.restorePose(point)
 }
-$('returnPin').onclick = safe(async () => {
+async function showDraft() {
   const p = job.pin
   if (!p) return
   await switchTo(find(p.asset))
@@ -900,7 +916,40 @@ $('returnPin').onclick = safe(async () => {
   restoreView(p)
   renderAnchor()
   returnToArt()
+}
+$('returnPin').onclick = safe(showDraft)
+// The saved picture shows the pinned frame, wherever the playhead is now.
+function redrawPin() {
+  restoreView(job.pin)
+  job.pin.preview = stage.pinPreview(job.pin)
+  renderAnchor()
+  changed()
+}
+const toggleArrow = safe(async () => {
+  aiming = !aiming && !job.pin.to
+  await showDraft()
+  if (aiming) return
+  delete job.pin.to
+  redrawPin()
 })
+$('arrowTo').onclick = async () => {
+  await toggleArrow()
+  // The keyboard places the arrow like a pin, with arrow keys and Enter.
+  $(aiming ? 'sheet' : 'arrowTo').focus({ preventScroll: true })
+}
+$('endAt').onclick = () => {
+  const pin = job.pin
+  if (pin.until) delete pin.until
+  else {
+    stage.stop()
+    const { seconds, neutral } = stage.position()
+    if (selected.id !== pin.asset || neutral || seconds < pin.seconds + 0.01)
+      return message('Move the playhead past ' + pin.seconds.toFixed(2) + ' s, then choose Set end time.')
+    pin.until = seconds
+  }
+  renderAnchor()
+  changed()
+}
 const nextNumber = () => Math.max(job.lastNote || 0, 0, ...job.notes.map((n) => n.number || 0)) + 1
 function renderNotes() {
   if (job.order && job.takes.length) renderStep()
@@ -965,7 +1014,18 @@ function renderNotes() {
     })
   )
 }
+// Returns true when the tap belonged to the arrow of the current pin.
+function placeArrow(point) {
+  const mine = aiming && job.pin.asset === point.asset
+  aiming = false
+  if (!mine) return false
+  job.pin.to = { x: point.x, y: point.y }
+  redrawPin()
+  if (!compact.matches) $('note').focus({ preventScroll: true })
+  return true
+}
 stage.events((pin) => {
+  if (placeArrow(pin)) return
   pin.preview = stage.pinPreview(pin)
   job.pin = pin
   renderAnchor()

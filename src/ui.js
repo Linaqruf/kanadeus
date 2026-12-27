@@ -70,7 +70,10 @@ export function focusDesk(el) {
 // Polling can finish while someone types. Check again when the queue actually runs,
 // before making the desk inert (which removes focus from its active field).
 // activeElement also remembers the editor when the client switches to agent chat.
-export const writingNote = () => !!document.activeElement?.closest('#note, .noteActions')
+// While an arrow is being placed, the focus is on the artwork.
+export const writingNote = () =>
+  !!document.activeElement?.closest('#note, .noteActions, #reach') ||
+  $('arrowTo').getAttribute('aria-pressed') === 'true'
 const safe =
   (fn, skip) =>
   (...args) => {

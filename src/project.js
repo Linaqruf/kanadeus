@@ -242,6 +242,10 @@ export async function validateProject(p) {
       verify(Number.isSafeInteger(n.takeCount) && n.takeCount >= 0 && n.takeCount <= p.takes.length, 'Invalid note history.')
     if (n.viewHeight != null)
       verify(Number.isSafeInteger(n.viewHeight) && n.viewHeight > 0, 'Invalid viewing height.')
+    if (n.until != null)
+      verify(!n.neutral && Number.isFinite(n.until) && n.until > n.seconds, 'Invalid end time.')
+    if (n.to != null)
+      verify(n.x != null && [n.to.x, n.to.y].every((v) => v >= 0 && v <= 1), 'Invalid arrow.')
     if (n.preview != null)
       verify(
         typeof n.preview === 'string' &&

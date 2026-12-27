@@ -133,6 +133,17 @@ export function setPin(pin) {
   placed = pin
   updatePin()
 }
+// Start outside the ring around the pin and finish with a head at the target.
+function arrowPath(x, y, toX, toY, gap, head) {
+  const angle = Math.atan2(toY - y, toX - x),
+    start = Math.min(gap, Math.hypot(toX - x, toY - y) / 2)
+  const point = (x, y, turn, length) => [x + Math.cos(turn) * length, y + Math.sin(turn) * length].join(' ')
+  const tip = toX + ' ' + toY
+  return (
+    'M' + point(x, y, angle, start) + 'L' + tip +
+    'M' + point(toX, toY, angle + 2.6, head) + 'L' + tip + 'L' + point(toX, toY, angle - 2.6, head)
+  )
+}
 function updatePin() {
   const dot = $('pin')
   dot.hidden =
@@ -146,12 +157,20 @@ function updatePin() {
         neutral !== placed.neutral ||
         simulate !== (placed.physics !== false) ||
         Math.abs(seconds - placed.seconds) > 0.01))
+  $('arrow').hidden = dot.hidden || !placed.to
   if (dot.hidden) return
+  if (placed.to) {
+    const { offsetWidth: w, offsetHeight: h } = art
+    const path = arrowPath(placed.x * w, placed.y * h, placed.to.x * w, placed.to.y * h, 16, 11)
+    for (const line of $('arrow').querySelectorAll('path')) line.setAttribute('d', path)
+  }
   // Keep the target centered on the saved coordinates. Only the number
   // moves, including when a zoomed frame is panned against an edge.
   dot.style.left = placed.x * 100 + '%'
   dot.style.top = placed.y * 100 + '%'
-  dot.classList.toggle('left', art.offsetLeft + placed.x * art.offsetWidth > pane.clientWidth - 44)
+  // It also makes room for an arrow that points to the right.
+  const left = art.offsetLeft + placed.x * art.offsetWidth
+  dot.classList.toggle('left', left > pane.clientWidth - 44 || (placed.to?.x > placed.x && left > 44))
   dot.classList.toggle('below', art.offsetTop + placed.y * art.offsetHeight < 44)
 }
 const limit = (v, min, max) => Math.max(min, Math.min(max, v))
@@ -367,10 +386,16 @@ export function pinPreview(pin) {
   const w = source.naturalWidth || source.width,
     h = source.naturalHeight || source.height
   if (!w || !h || pin.x == null) return
-  const point = artworkPoint(pin, current, bounds)
-  const size = Math.min(w, h, Math.max(64, (Math.min(w, h) * 0.64) / Math.sqrt(pin.zoom)))
-  const x = limit(point.x * w - size / 2, 0, w - size),
-    y = limit(point.y * h - size / 2, 0, h - size)
+  const point = artworkPoint(pin, current, bounds),
+    target = pin.to ? artworkPoint(pin.to, current, bounds) : point
+  // Keep the whole arrow in the picture. A long one can need more than the
+  // short side of the artwork, which leaves an empty margin.
+  const reach = Math.max(Math.abs(target.x - point.x) * w, Math.abs(target.y - point.y) * h) * 1.3
+  const size = Math.max(reach, Math.min(w, h, Math.max(64, (Math.min(w, h) * 0.64) / Math.sqrt(pin.zoom))))
+  const corner = (center, side) =>
+    size > side ? (side - size) / 2 : limit(center * side - size / 2, 0, side - size)
+  const x = corner((point.x + target.x) / 2, w),
+    y = corner((point.y + target.y) / 2, h)
   const out = document.createElement('canvas')
   out.width = out.height = 384
   const ctx = out.getContext('2d')
@@ -378,14 +403,18 @@ export function pinPreview(pin) {
   ctx.fillRect(0, 0, 384, 384)
   if (current.kind === 'rig') engine.renderFrame()
   ctx.drawImage(source, x, y, size, size, 0, 0, 384, 384)
-  ctx.beginPath()
-  ctx.arc(((point.x * w - x) * 384) / size, ((point.y * h - y) * 384) / size, 16, 0, 2 * Math.PI)
+  const at = (p) => [((p.x * w - x) * 384) / size, ((p.y * h - y) * 384) / size]
+  const mark = new Path2D(pin.to ? arrowPath(...at(point), ...at(target), 18, 18) : '')
+  const ring = new Path2D()
+  ring.arc(...at(point), 16, 0, 2 * Math.PI)
+  mark.addPath(ring)
+  ctx.lineCap = ctx.lineJoin = 'round'
   ctx.strokeStyle = 'white'
   ctx.lineWidth = 8
-  ctx.stroke()
+  ctx.stroke(mark)
   ctx.strokeStyle = '#b8461a'
   ctx.lineWidth = 4
-  ctx.stroke()
+  ctx.stroke(mark)
   return out.toDataURL('image/png')
 }
 const viewOnly = () => $('review').hidden || current?.preview || live.inspecting() || $('review').classList.contains('complete')

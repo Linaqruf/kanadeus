@@ -180,8 +180,13 @@ body:not([data-ready]) :is(#review, #stage.studying) { visibility: hidden }
   flex-wrap: wrap;
 }
 #returnPin,
-#removePin {
+#removePin,
+#reach .link {
   font-size: 12px;
+}
+#rail #reach {
+  justify-content: flex-start;
+  gap: 12px;
 }
 #fit span,
 #fit.labeled svg,
@@ -405,6 +410,27 @@ footer {
   min-width: 36px;
   width: 0;
   accent-color: var(--rust);
+}
+#arrow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#arrow svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#arrow path {
+  fill: none;
+  stroke: #b93b12;
+  stroke-width: 2.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#arrow path:first-child {
+  stroke: #fff;
+  stroke-width: 6px;
 }
 #pin {
   --dx: 24px;
