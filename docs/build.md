@@ -22,6 +22,7 @@ The build writes the Windows ZIP and its SHA-256 checksum to `dist/`. Open `dist
 | [intake.js](../src/intake.js) and [brief.js](../src/brief.js) | Turn form choices into an assignment for the client to share |
 | [stage.js](../src/stage.js) and [inspect.js](../src/inspect.js) | Play a take, place a pin and compare painting details |
 | [rig-preview.js](../src/rig-preview.js) | Play idle motion and let clients try gestures, expressions and poses without editing a take |
+| [video.js](../src/video.js) and [mp4.js](../src/mp4.js) | Encode the scene frame by frame and write it as an MP4 file |
 | [progress.js](../src/progress.js) | Show the reported phase or guided role and the PC library’s elapsed agent time |
 | [review.js](../src/review.js) | Show the current step, next action and history for the chosen workspace |
 | [previews.js](../src/previews.js) | Show agent previews on the stage without creating takes or moving review pins |

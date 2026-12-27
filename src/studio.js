@@ -9,6 +9,7 @@ import { showInventory, compareDetails } from './inspect.js'
 import { showBrief } from './brief.js'
 import { notesZip } from './handoff.js'
 import * as stage from './stage.js'
+import { sceneVideo } from './video.js'
 import {
   initial,
   earlierNote,
@@ -368,12 +369,15 @@ choose('inputProject', async (f) => {
   if (!confirmReplace()) return
   await replaceProject(next, job)
 })
-async function save() {
+function fileName(ending) {
   const name = job.source?.name
     .replace(/\.png$/i, '')
     .replace(/[\\/:*?"<>|]/g, '-')
     .trim()
-  const file = (name || 'Kanadeus') + '.kanadeus'
+  return (name || 'Kanadeus') + ending
+}
+async function save() {
+  const file = fileName('.kanadeus')
   download(file, await bundle(job), 'application/json')
   message('Download started. Check your downloads for ' + file + '.')
 }
@@ -486,12 +490,39 @@ function acceptedPainting() {
     job.takes.slice(0, index).findLast(t => t.kind === 'drawing') || drawings[0]
   return match ? [action('Save ' + match.name, () => getAsset(match))] : []
 }
+async function saveVideo() {
+  const stop = new AbortController()
+  const bar = tag('progress', '')
+  bar.setAttribute('aria-label', 'Video progress')
+  // Actions queue behind this one. Cancel has to work while it is running.
+  const cancel = tag('button', 'Cancel', 'link')
+  cancel.onclick = () => $('modal').close()
+  modal(
+    'Saving video',
+    'Ten seconds at 60 frames per second, without sound. A slower PC takes longer, but no frame gets lost.',
+    bar,
+    cancel
+  )
+  $('modal').addEventListener('close', () => stop.abort(), { once: true })
+  try {
+    const { file, common } = await sceneVideo(selected, (done) => { bar.value = done }, stop.signal)
+    const name = fileName('.mp4')
+    download(name, file)
+    message('Video saved. Check your downloads for ' + name + '.' +
+      (common ? '' : ' If a player cannot open it, save it again in Chrome or Edge.'))
+  } catch (e) {
+    if (!stop.signal.aborted) throw e
+  } finally {
+    if ($('modal').open) $('modal').close()
+  }
+}
 $('download').onclick = () =>
   modal(
     job.accepted ? 'Export project' : 'Export review',
     'Save a .kanadeus file to reopen the review, takes and notes. Keep the working folder too for editable layers, rig source and scripts.',
     action('Save project file', save, 'primary'),
     action('Save ' + selected.name, () => getAsset(selected)),
+    ...(selected.kind === 'rig' ? [action('Save scene as video (.mp4)', saveVideo)] : []),
     ...acceptedPainting(),
     ...(job.notes.length
       ? [action('Save notes and pins (.zip)', () => download('Notes.zip', notesZip(notesText(), job.notes)))]

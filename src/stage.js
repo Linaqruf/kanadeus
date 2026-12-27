@@ -361,6 +361,24 @@ export async function load(asset, { frame = null, reference = null } = {}) {
   else fit()
   updatePin()
 }
+// Show every frame of the scene in order. The visitor has to copy the canvas
+// before its first await, while the picture is still there.
+export async function film(fps, visit) {
+  const back = position(),
+    idle = live.running(),
+    count = duration * fps
+  stop()
+  try {
+    for (let i = 0; i < count; i++) {
+      seek(i / fps)
+      await visit(el, i, count)
+    }
+    return count
+  } finally {
+    restorePose(back)
+    if (idle) live.start()
+  }
+}
 // Capture immediately, before a different take or playhead can replace this pose.
 export function pinPreview(pin) {
   const source = current.kind === 'rig' ? el : still

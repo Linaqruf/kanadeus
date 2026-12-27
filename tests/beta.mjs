@@ -9,6 +9,7 @@ import { checkStorage } from './storage.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
 import { chromium } from 'playwright-core'
 import { createCanvas } from '@napi-rs/canvas'
+import { checkVideo } from './video.mjs'
 const root = path.resolve(process.argv[2] || 'dist/windows')
 const notices = ['LICENSE', 'NOTICE', 'IKI-LICENSE.txt']
 assert.deepEqual(
@@ -838,6 +839,7 @@ try {
     'PASS · interrupted delivery stays pending, retries once and reopens with the correct take'
   )
   await checkFork(client, readJSON)
+  await checkVideo(await open(url('Studio.html'), 1366, 768), png)
   await checkConflict(local.url)
   await checkJourney(local.url, painting, layers)
   assert.deepEqual(errors, [])
