@@ -1210,6 +1210,14 @@ async function checkMotionReview(painting, layers, model) {
   await p.click('#leaveLab')
   assert.equal(await p.getAttribute('#follow', 'aria-pressed'), 'false')
   await p.click('#follow')
+  // The first drag must hold its place, although it stops the idle motion.
+  assert.equal(await p.getAttribute('#idle', 'aria-pressed'), 'true')
+  assert.equal(await p.locator('#scrub').evaluate((el) => {
+    el.value = 5
+    el.dispatchEvent(new Event('input'))
+    return el.value
+  }), '5', 'The timeline jumped')
+  await p.click('#idle')
   await p.click('#play')
   assert.equal(await p.getAttribute('#idle', 'aria-pressed'), 'false')
   assert.equal(await p.getAttribute('#follow', 'aria-pressed'), 'false')
