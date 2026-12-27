@@ -14,7 +14,7 @@ Run these commands in the repository root. One lockfile supplies the studio and 
 
 The build writes the Windows ZIP and its SHA-256 checksum to `dist/`. Open `dist/windows/Studio.html` for the ZIP workflow. For the PC library, run `npm start`. To run the tests in Edge, use `npm test -- dist/windows msedge`.
 
-The same build writes the Linux ZIP and its checksum. Run `./dist/linux/start-kanadeus.sh` for the PC library and `npm test -- dist/linux` to test that package.
+The same build writes the Linux ZIP and its checksum. On Linux, `npm start` and `./dist/linux/start-kanadeus.sh` open the same PC library in `dist/linux/library`. Run `npm test -- dist/linux` to test that package.
 
 ## Where to make changes
 
@@ -37,6 +37,7 @@ The same build writes the Linux ZIP and its checksum. Run `./dist/linux/start-ka
 | [commission.svg](commission.svg) | Shows what the client and agent exchange. The build embeds the README diagram in the offline setup guide. |
 | [local/worker](../local/worker/) | The ticket runner added to PC orders |
 | [scripts/build.mjs](../scripts/build.mjs) | Bundles the studio and the server, then packages the Windows and Linux files and notices |
+| [scripts/start.mjs](../scripts/start.mjs) | Starts the package built for this system for `npm start` |
 | [windows](../windows/) and [linux](../linux/) | The launcher and START HERE.txt for each system. Keep the guide sections from YOUR FIRST COMMISSION to TROUBLESHOOTING identical. |
 | [tests/beta.mjs](../tests/beta.mjs) | Runs both workspaces against synthetic inputs in a temporary test library |
 

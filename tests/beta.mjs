@@ -709,6 +709,15 @@ try {
     for (let i = 0; i < 40 && !fs.existsSync(opened); i++) await delay(50)
     assert.equal(fs.readFileSync(opened, 'utf8').trim(), local.url)
   }
+  // npm start has to open the same installation as the launcher beside it.
+  const source = path.resolve(import.meta.dirname, '..')
+  if (root === path.join(source, 'dist', process.platform === 'linux' ? 'linux' : 'windows')) {
+    const { stdout } = await promisify(execFile)(process.execPath, [path.join(source, 'scripts/start.mjs')], {
+      env: { ...process.env, KANADEUS_NO_OPEN: '1', KANADEUS_HOME: path.join(library, 'orders'), KANADEUS_PORT: String(server.address().port) },
+      windowsHide: true, timeout: 7000,
+    })
+    assert.match(stdout, /already running/)
+  }
   const second = await reopen(path.join(library, 'orders'))
   assert.match(second.stdout, /already running/)
   assert.ok(second.stdout.includes(local.url))
