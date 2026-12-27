@@ -336,6 +336,136 @@ export function shapePitch(model, { angle = 10, down, up }) {
   }
 }
 
+// Let the fringe cast a flat shadow on the face, as in cel animation. At rest
+// the hair hides it completely, so the picture stays the same. It lies on
+// the mesh of the face and wanders out from below the hair as the head moves.
+// A copy of the lit skin, out of sight behind the face, masks it. That way painted
+// shadows and lines don't get darker.
+const shadeId = 'hair_shade',
+  litId = 'hair_shade_skin'
+const castsShade = /^(?:hair_front|(?:detail|swing|piece)_hair_front__.+)$/
+// The mean of a mask within r pixels, rows first.
+function mean(from, w, h, r) {
+  for (const [n, step, lines, stride] of [[w, 1, h, w], [h, w, w, 1]]) {
+    const to = new Float32Array(from.length)
+    for (let l = 0; l < lines; l++)
+      for (let k = -r, sum = 0; k < n; k++) {
+        sum += (k + r < n ? from[l * stride + (k + r) * step] : 0) - (k > r ? from[l * stride + (k - r - 1) * step] : 0)
+        if (k >= 0) to[l * stride + k * step] = sum / (2 * r + 1)
+      }
+    from = to
+  }
+  return from
+}
+// The most common color of the face.
+function skinTone(pixels) {
+  const bins = new Map()
+  let skin = [0, 0, 0, 0]
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] < 250) continue
+    const key = ((pixels[i] >> 3) << 10) | ((pixels[i + 1] >> 3) << 5) | (pixels[i + 2] >> 3),
+      bin = bins.get(key) ?? [0, 0, 0, 0]
+    for (let c = 0; c < 3; c++) bin[c] += pixels[i + c]
+    bin[3]++
+    bins.set(key, bin)
+    if (bin[3] > skin[3]) skin = bin
+  }
+  return skin.slice(0, 3).map((v) => v / skin[3])
+}
+// A glaze that turns skin into the shadow color. The strongest possible color
+// needs the least opacity, so drawn lines below it stay dark.
+function glaze(skin, value) {
+  if (value !== true && !/^#[0-9a-f]{6}$/i.test(value))
+    throw Error('Set hairShade to true or to a #rrggbb color.')
+  const shade = skin.map((v, c) =>
+    value === true ? v * [0.95, 0.84, 0.82][c] : parseInt(value.slice(1 + c * 2, 3 + c * 2), 16)
+  )
+  if (shade.some((v, c) => v > skin[c] + 1)) throw Error('Choose a hairShade color darker than the skin.')
+  const alpha = Math.max(0.02, ...shade.map((v, c) => 1 - v / Math.max(1, skin[c])))
+  return { alpha, shade, color: shade.map((v, c) => Math.max(0, Math.min(255, (v - skin[c] * (1 - alpha)) / alpha))) }
+}
+function shadeHair(raw, crops, makeCanvas, value, stack) {
+  const face = raw.parts.find((p) => p.id === 'face'),
+    skin = crops.get('face')
+  if (!face || !skin) throw Error('A hair shade needs face.png.')
+  const order = (id) => (stack ? stack.indexOf(id) : raw.parts.find((p) => p.id === id)?.order)
+  const hair = [...crops.keys()].filter((id) => castsShade.test(id) && order(id) > order('face'))
+  if (!hair.length) throw Error('A hair shade needs hair_front in front of the face.')
+  const { x, y, w, h } = skin,
+    pixels = (img, dx, dy) => {
+      const ctx = makeCanvas(w, h).getContext('2d')
+      ctx.drawImage(img, dx, dy)
+      return ctx.getImageData(0, 0, w, h)
+    },
+    paint = pixels(skin.img, 0, 0),
+    cover = new Float32Array(w * h)
+  for (const id of hair) {
+    const { data } = pixels(crops.get(id).img, crops.get(id).x - x, crops.get(id).y - y)
+    for (let i = 0; i < cover.length; i++) if (data[i * 4 + 3] > 250) cover[i] = 1
+  }
+  // Drop ragged edges and hair tips too thin to cast a readable shape. Stay
+  // inside the hair, or its soft edge would let the shade through at rest.
+  const r = Math.max(2, Math.round(w / 100)),
+    solid = mean(cover, w, h, r).map((v) => (v > 0.999 ? 1 : 0)),
+    round = mean(solid, w, h, r),
+    inside = mean(cover, w, h, 1),
+    tone = skinTone(paint.data),
+    { color, alpha, shade } = glaze(tone, value),
+    light = (d, i) => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11,
+    middle = (light(tone, 0) + light(shade, 0)) / 2,
+    lit = pixels(skin.img, 0, 0),
+    opaque = mean(
+      Float32Array.from(cover, (_, i) => (lit.data[i * 4 + 3] > 250 ? 1 : 0)),
+      w,
+      h,
+      1
+    )
+  let samples = 0
+  for (let i = 0; i < cover.length; i++) {
+    if (opaque[i] < 0.999 || light(lit.data, i * 4) < middle) lit.data[i * 4 + 3] = 0
+    const edge = inside[i] > 0.999 ? Math.max(0, Math.min(1, (round[i] - 0.3) * 5)) : 0
+    if (edge) samples++
+    for (let c = 0; c < 3; c++) paint.data[i * 4 + c] = color[c]
+    paint.data[i * 4 + 3] = Math.round(edge * alpha * 255)
+  }
+  if (!samples) throw Error('The hair does not cover enough of the face for a shade.')
+  for (const [id, data] of [
+    [litId, lit],
+    [shadeId, paint],
+  ]) {
+    const img = makeCanvas(w, h)
+    img.getContext('2d').putImageData(data, 0, 0)
+    crops.set(id, { img, x, y, w, h })
+  }
+  const parameter = 'ParamHairShade',
+    shift = w * 0.037
+  raw.parameters.push({ id: parameter, name: 'Hair shade', min: 0, max: 1, default: 1 })
+  raw.parts.push({ ...structuredClone(face), id: litId, order: face.order - 0.5 })
+  raw.parts.push({
+    ...structuredClone(face),
+    id: shadeId,
+    order: face.order + 0.5,
+    clip: { masks: [litId] },
+    bindings: [
+      ...(face.bindings ?? []),
+      { parameter, channel: 'opacity', from: 0, to: 1 },
+      { parameter: 'ParamAngleX', channel: 'translateX', from: shift, to: -shift },
+      { parameter: 'ParamAngleY', channel: 'translateY', from: shift * 0.7, to: -shift * 0.7 },
+    ],
+  })
+  return { samples, from: hair, alpha, color }
+}
+// Custom joins, pitch or calibration may have reshaped the face since.
+export function followFace(model) {
+  const face = model.parts.find((p) => p.id === 'face')
+  for (const part of model.parts) {
+    if (part.id !== shadeId && part.id !== litId) continue
+    const { transform, deformer, warps, warp2d, mesh } = structuredClone(face)
+    Object.assign(part, { transform, deformer, warps, warp2d, mesh: { ...mesh, uvs: part.mesh.uvs } })
+    for (const key of ['deformer', 'warps', 'warp2d']) if (part[key] === undefined) delete part[key]
+  }
+}
+
 // The body lattice normally ends at the jacket. Without a margin, the
 // renderer clamps sleeves, hands and trailing pieces against its edges.
 // Extend the outside cells with the same displacement as the nearest edge.
@@ -527,7 +657,7 @@ export function assemble(images, makeCanvas, options = {}) {
   return reader.finish()
 }
 
-function exportModel(measure, details, crops, width, height, makeCanvas, options) {
+function exportModel(measure, details, crops, width, height, makeCanvas, { hairShade, stack, ...options }) {
   const { layers, turnOptions } = measure.finish()
   const reports = {}
   // If the mouth is supplied as lips, use a gentle resting seam proportional
@@ -562,6 +692,11 @@ function exportModel(measure, details, crops, width, height, makeCanvas, options
     standing(raw, details, { width, height })
     raw.parts.sort((a, b) => a.order - b.order).forEach((part, i) => (part.order = i))
   }
+  if (hairShade) {
+    reports.hairShade = shadeHair(raw, crops, makeCanvas, hairShade, stack)
+    checkBudget(raw.parts.length)
+    raw.parts.sort((a, b) => a.order - b.order).forEach((part, i) => (part.order = i))
+  }
   const all = [...layers, ...details]
   const sources = all.map((l) => ({ id: l.role, width: l.bbox.w, height: l.bbox.h }))
   const ink = [...crops.keys()].filter((id) => /^lash_(closed|smile)_[LR]$/.test(id)).sort()
@@ -571,8 +706,11 @@ function exportModel(measure, details, crops, width, height, makeCanvas, options
     const { w, h } = crops.get(id)
     sources.push({ id, width: w, height: h })
   }
+  const shades = hairShade ? [litId, shadeId] : []
+  for (const id of shades) sources.push({ id, width: crops.get(id).w, height: crops.get(id).h })
   const { atlas, rects } = paintAtlas(sources, crops, makeCanvas, reports)
   const assignments = []
+  for (const partId of shades) if (ids.delete(partId)) assignments.push({ partId, uv: rects.get(partId) })
   for (const { role } of all) {
     const targets = details.some((layer) => layer.role === role) ? [role] : partIdsOfRole(role)
     for (const partId of targets)

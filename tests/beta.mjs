@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { checkHairShade } from './shade.mjs'
 import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -350,6 +351,9 @@ async function visit(p, compact) {
 try {
   const p = await open(url('Studio.html'), 1366, 768)
   await visit(p, false)
+  const shade = await open(url('Studio.html'), 1366, 768)
+  await checkHairShade(shade, offline, library)
+  await shade.close()
   await p.setInputFiles('#inputArt', fixture)
   await p.click('#experiments summary')
   await p.locator('.tile').last().click()

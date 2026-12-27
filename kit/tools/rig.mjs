@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createCanvas, Path2D, loadImage } from '@napi-rs/canvas'
-import { checkBudget, layerReader, pngSize, linkBends, joinLayers, shapePitch } from '../src/rig.js'
+import { checkBudget, layerReader, pngSize, linkBends, joinLayers, shapePitch, followFace } from '../src/rig.js'
 import { assignmentArgs } from './settings.mjs'
 import { assessment } from '../src/commission.js'
 
@@ -57,7 +57,10 @@ if (custom) {
   const reader = layerReader(
     files.map((f) => f.name),
     createCanvas,
-    program?.rigOptions
+    // The order of a cutout stack decides which hair lies in front of the face.
+    keep
+      ? { ...program?.rigOptions, stack: checkedStack.report.layers.map(({ role }) => role) }
+      : program?.rigOptions
   )
   let surface
   for (const { name } of files) {
@@ -87,7 +90,10 @@ if (
   const model = JSON.parse(base)
   if (keep) {
     const stack = new Map(checkedStack.report.layers.map(({ role }, i) => [role, i]))
-    const z = (p) => stack.get(p.id.replace(/^lash_(closed|smile)_/, 'lash_'))
+    const z = ({ id, clip }) =>
+      id.startsWith('hair_shade')
+        ? stack.get('face') + (clip ? 0.5 : -0.5)
+        : stack.get(id.replace(/^lash_(closed|smile)_/, 'lash_'))
     if (model.parts.some((p) => z(p) === undefined))
       throw Error('Cannot resolve cutout order for generated rig parts.')
     model.parts.sort((a, b) => z(a) - z(b)).forEach((p, i) => (p.order = i))
@@ -107,6 +113,7 @@ if (
     report.pitch = program.pitch
   }
   if (program?.calibrate) report.calibration = await program.calibrate(model, report, order)
+  followFace(model)
   if (program?.scene !== undefined) authorScene(model, program.scene)
   if (program?.repertoire !== undefined) authorRepertoire(model, program.repertoire)
   checkBudget(model.parts.length)

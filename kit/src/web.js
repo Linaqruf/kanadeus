@@ -144,6 +144,9 @@ function controls() {
     ' controls  ·  ' +
     expressions.length +
     ' expressions'
+  const shade = parameters.get('ParamHairShade')
+  $('shadeRow').hidden = !shade
+  $('shade').checked = !!shade?.default
   $('sliders').replaceChildren()
   sliders.length = 0
   const extra = model.parameters
@@ -342,6 +345,13 @@ $('save').onclick = () =>
 $('still').onclick = () => {
   player.renderFrame()
   send(view.toDataURL('image/png'), title + '-pose.png')
+}
+$('shade').onchange = () => {
+  // Every reset reads the default, so the choice holds in the idle and the scene.
+  const shade = parameters.get('ParamHairShade')
+  shade.default = $('shade').checked ? 1 : 0
+  player.setParameter(shade.id, shade.default)
+  draw()
 }
 $('act').onclick = () => {
   transition('scene')

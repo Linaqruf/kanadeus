@@ -114,6 +114,25 @@ $('physics').onclick = () => {
   if (!neutral) seek(seconds)
   else updatePin()
 }
+// The shadow of the fringe is a control of the rig. Change its default, which
+// playback, idle and every fixed pose fall back to.
+let shaded = true
+const shadeOf = (m) => m?.parameters.find((p) => p.id === 'ParamHairShade')
+function syncShade() {
+  const b = $('hairShade'),
+    shade = current?.kind === 'rig' && shadeOf(model)
+  b.hidden = !shade || $('review').hidden
+  b.setAttribute('aria-pressed', String(shaded))
+  b.title = shaded ? 'Compare without the shadow of the fringe' : 'Show the shadow of the fringe'
+}
+$('hairShade').onclick = () => {
+  shaded = !shaded
+  const shade = shadeOf(model)
+  shade.default = shaded ? 1 : 0
+  engine.setParameter(shade.id, shade.default)
+  engine.renderFrame()
+  syncShade()
+}
 export function restorePose(p) {
   if (!p) return
   mode = p.mode || 'manual'
@@ -326,6 +345,7 @@ export async function load(asset, { frame = null, reference = null } = {}) {
       throw Error('Could not load the rig textures.')
     }
     model = parsed
+    if (!shaded && shadeOf(model)) shadeOf(model).default = 0
     pose = next
     active = asset.id
     const s = Math.min(1, playerSize / Math.max(asset.width, asset.height))
@@ -357,6 +377,7 @@ export async function load(asset, { frame = null, reference = null } = {}) {
     setTime()
   }
   syncPhysics()
+  syncShade()
   if (frame) framing(frame)
   else fit()
   updatePin()

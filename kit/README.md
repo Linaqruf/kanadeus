@@ -67,6 +67,18 @@ Use a front-facing portrait, waist-up or head-to-toe drawing. Every file has the
 
 Use only part PNGs in the input folder. Skip reference, composite and background files. Folder and browser imports allow up to 500 painted layers, 4096 px per side, 1,280 million total source pixels and one atlas up to 4096 × 4096. Resize everything together if necessary. See [Iki's layer rules](https://github.com/zeikar/iki#auto-rig-layers-you-already-have) for additional roles.
 
+### Hair shade
+
+As in cel animation, the fringe can cast a flat shadow on the face. The hair hides it at rest, so the resting picture stays the same. It wanders out from below the strands when the head turns or nods. It is off unless the drawing or cutout module asks for it:
+
+```js
+export const rigOptions = { hairShade: true }
+```
+
+If the client's picture already has a shadow color on the skin, use it instead of `true`, for example `hairShade: '#d49c8c'`. Painted shadows and lines don't get darker where the new shadow meets them. It needs a `face` that continues below `hair_front`, and it takes the space of two more faces in the atlas. Side hair casts no shadow, because it would outline the ears and the jaw.
+
+The client can turn it off with **Hair shade** on the take page and in the studio. A scene can also fade it through `HairShade`, from 0 to 1. Look at both turns and at a raised head before keeping it. The shadow makes a frayed fringe or an unfinished forehead easier to see.
+
 ### Moving accessories
 
 New builds stop before saving if the final model exceeds 500 parts. Existing larger Iki models can still be opened. The single texture atlas and source pixel limits also apply. If the first packing fails, Kanadeus tries grouping similarly tall pieces before asking you to resize anything. For example, 300 registered layers at 1200 × 1440 fit the source pixel limit, but their painted rectangles must still pack into one 4096 × 4096 atlas.
