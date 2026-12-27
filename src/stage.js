@@ -1,6 +1,7 @@
 import { IkiPlayer } from '@ikijs/engine'
 import { loadIkiModel } from '@ikijs/format'
 import { poseAt, duration } from '../kit/src/acting.js'
+import { message } from './ui.js'
 import { rehearse } from '../kit/src/dynamics.js'
 import { rigPreview } from './rig-preview.js'
 const $ = (id) => document.getElementById(id)
@@ -12,22 +13,59 @@ const playerSize = 2160
 const takes = new Map()
 const aim = $('aim'),
   pane = $('takePane'),
-  peer = $('peer')
+  peer = $('peer'),
+  peerLive = $('peerLive')
 const pairSpace = matchMedia('(min-width: 970px) and (min-height: 511px)')
 export const isPaired = () => !$('peerPane').hidden
+// The left view shows the original or another take. A rig there runs on the
+// same clock, physics setting and rest pose as the one under review.
+let peerAsset = null,
+  peerPlayer,
+  peerRig = null
 export function pair(asset, left = '', right = '') {
   const paired = !!asset && pairSpace.matches
   $('peerPane').hidden = $('takeLabel').hidden = !paired
   sheet.classList.toggle('paired', paired)
   $('pair').setAttribute('aria-pressed', paired)
+  const changed = paired && asset.id !== peerAsset?.id
+  if (!paired || changed) peerRig = null
+  peerAsset = paired ? asset : null
   if (paired) {
     split(null)
-    peer.src = asset.data
     $('peerLabel').textContent = left
     $('takeLabel').textContent = right
+    const rig = asset.kind === 'rig'
+    peer.hidden = rig
+    peerLive.hidden = !rig
+    if (!rig) peer.src = asset.data
+    else {
+      // Idle motion is random. Compare both rigs from the same rest pose.
+      if (live.running()) reset()
+      if (changed) loadPeer(asset)
+    }
   }
   if (mode === 'manual') fit()
   else framing(mode)
+}
+async function loadPeer(asset) {
+  peerLive.style.visibility = 'hidden'
+  try {
+    const parsed = loadIkiModel(asset.data)
+    const scene = rehearse(parsed, poseAt, duration)
+    peerPlayer ??= new IkiPlayer(peerLive)
+    const r = await peerPlayer.load(parsed)
+    if (r.superseded || peerAsset !== asset) return
+    if (r.failedTextures.length) throw Error('Could not load the rig textures.')
+    canvasSize(peerLive, asset)
+    peerRig = { model: parsed, pose: scene }
+    syncPeer()
+    peerLive.style.visibility = ''
+  } catch (e) {
+    if (peerAsset === asset) message(e.message)
+  }
+}
+function syncPeer() {
+  if (peerRig) show(peerPlayer, peerRig.model, neutral ? {} : peerRig.pose(seconds, simulate))
 }
 pairSpace.onchange = () => {
   if (isPaired()) $('pair').click()
@@ -180,8 +218,18 @@ function fit() {
       (mode === 'full' && !$('stage').classList.contains('review') ? -13 : 0) +
       'px',
   })
-  if (isPaired())
-    for (const prop of ['width', 'height', 'left', 'top']) peer.style[prop] = art.style[prop]
+  if (isPaired()) {
+    // A take can fill only part of the shared frame, on this side as well.
+    const part = contentSize(peerAsset, bounds)
+    for (const node of [peer, peerLive])
+      Object.assign(node.style, {
+        width: width * part.w + 'px',
+        height: height * part.h + 'px',
+        left: parseFloat(art.style.left) + (width * (1 - part.w)) / 2 + 'px',
+        top: parseFloat(art.style.top) + (height * (1 - part.h)) / 2 + 'px',
+      })
+    if (peerRig) peerPlayer.renderFrame()
+  }
   updateSplit()
   if (placed) updatePin()
   for (const [id, name] of [
@@ -233,10 +281,14 @@ function setTime() {
   $('timer').textContent = '0:' + seconds.toFixed(2).padStart(5, '0')
   updatePin()
 }
+function show(player, rig, values) {
+  for (const p of rig.parameters) player.setParameter(p.id, values[p.id.slice(5)] ?? p.default)
+  player.renderFrame()
+}
 function apply(values) {
   if (!model || current?.kind !== 'rig') return
-  for (const p of model.parameters) engine.setParameter(p.id, values[p.id.slice(5)] ?? p.default)
-  engine.renderFrame()
+  show(engine, model, values)
+  syncPeer()
   setTime()
 }
 function seek(s) {
@@ -308,6 +360,11 @@ $('scrub').oninput = (e) => {
   stop()
   seek(+e.target.value)
 }
+function canvasSize(canvas, { width, height }) {
+  const s = Math.min(1, playerSize / Math.max(width, height))
+  canvas.width = Math.round(width * s)
+  canvas.height = Math.round(height * s)
+}
 export async function load(asset, { frame = null, reference = null } = {}) {
   const wasIdle = live.running()
   live.dismiss()
@@ -328,9 +385,7 @@ export async function load(asset, { frame = null, reference = null } = {}) {
     model = parsed
     pose = next
     active = asset.id
-    const s = Math.min(1, playerSize / Math.max(asset.width, asset.height))
-    el.width = Math.round(asset.width * s)
-    el.height = Math.round(asset.height * s)
+    canvasSize(el, asset)
   }
   if (!rig) {
     still.src = asset.data
@@ -355,6 +410,7 @@ export async function load(asset, { frame = null, reference = null } = {}) {
     neutral = true
     seconds = 0
     setTime()
+    syncPeer()
   }
   syncPhysics()
   if (frame) framing(frame)
@@ -490,14 +546,13 @@ export function events(place) {
   art.onpointercancel = art.onlostpointercapture = () => {
     drag = null
   }
-  peer.onpointerdown = art.onpointerdown
-  peer.onpointermove = art.onpointermove
-  peer.onpointerup =
-    peer.onpointercancel =
-    peer.onlostpointercapture =
-      () => {
-        drag = null
-      }
+  for (const node of [peer, peerLive]) {
+    node.onpointerdown = art.onpointerdown
+    node.onpointermove = art.onpointermove
+    node.onpointerup = node.onpointercancel = node.onlostpointercapture = () => {
+      drag = null
+    }
+  }
 }
 function updateSplit() {
   if (slider.hidden) return

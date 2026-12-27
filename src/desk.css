@@ -1696,7 +1696,8 @@ dialog:has(.retouchProof) {
   right: 50%;
   box-shadow: 1px 0 var(--line);
 }
-#peer {
+#peer,
+#peerLive {
   position: absolute;
   object-fit: contain;
   cursor: grab;
@@ -1715,6 +1716,18 @@ dialog:has(.retouchProof) {
     600 12px/1.4 'Segoe UI',
     sans-serif;
   pointer-events: none;
+}
+#peerTake {
+  position: absolute;
+  left: 14px;
+  top: 8px;
+  max-width: calc(100% - 28px);
+  padding: 4px 9px;
+  border-left: 2px solid var(--rust);
+  border-radius: 0 8px 8px 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
 }
 #stage.studying #compare #pair[aria-pressed='true'] {
   background: var(--rust);

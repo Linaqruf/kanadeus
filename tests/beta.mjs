@@ -7,6 +7,7 @@ import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { checkStorage } from './storage.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
+import { checkCompare } from './compare.mjs'
 import { chromium } from 'playwright-core'
 import { createCanvas } from '@napi-rs/canvas'
 const root = path.resolve(process.argv[2] || 'dist/windows')
@@ -619,6 +620,7 @@ try {
   console.log(
     'PASS · self-review repair reuses existing folder and carries feedback without a second tool kit'
   )
+  await checkCompare(await open(url('Studio.html'), 1366, 768), png)
   // A square portrait arrives for a taller original. A pin on the blue line
   // must reach that same line in the artist's preview, even with margins.
   const cropped = await open(url('Studio.html'), 1366, 768)

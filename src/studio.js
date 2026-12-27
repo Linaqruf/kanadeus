@@ -218,7 +218,7 @@ $('guide').onclick = () =>
       : guideLine('Your project', 'Choose a PNG. Use Save project file to move your review to another device.'),
     guideLine('Review', 'Artist self-review covers the drawing and rig in one request. Choose Check with me to approve the drawing first.'),
     ...(desk ? [guideLine('Artist previews', 'Select a detail to look closer. Pick an earlier preview to pause updates on the canvas. Follow latest returns to live progress. The PC library keeps these previews when you export.')] : []),
-    guideLine('Compare', 'Choose Split. Drag the divider to compare the take with the original.'),
+    guideLine('Compare', 'Choose Split. Drag the divider to compare the take with the original. With Side by side, choose an earlier take on the left to play both in sync.'),
     guideLine('Inspect rig', 'Move across the green stage to guide the eyes during idle motion. Try a gesture or move a slider. Back to desk restores your review.'),
     guideLine('Revise', 'Pause and use the left or right arrow on the timeline to move by 0.01 seconds. Pin a detail and choose Keep note.'),
     guideLine('Finish', 'Choose Accept & finish on the rig you want to keep. Export your project or start a new commission.'),
@@ -1011,6 +1011,19 @@ function keepNote() {
 }
 $('post').onclick = safe(keepNote)
 const views = { original: 'original', drawn: 'drawing', animated: 'rig' }
+function takeName(v) {
+  const i = assets().indexOf(v)
+  const role =
+    job.order?.specialists &&
+    v.kind === 'rig' &&
+    (job.order.history[v.turn - 1]?.role || step().role)
+  return (
+    (i && job.order?.workflow !== 'one-shot' && job.takes.some((t) => t.id !== v.id && t.name === v.name)
+      ? 'Take ' + i + ' · ' : '') +
+    (rigs(role) ? roles[role].title + ' · ' : '') +
+    fileLabel(v)
+  )
+}
 function labels(a) {
   stage.split(null)
   const heading = {
@@ -1036,23 +1049,7 @@ function labels(a) {
       ' and the original is ' + original.width + ' × ' + original.height +
       '. Switch to Original to check the edges before keeping it.'
     : ''
-  $('take').replaceChildren(
-    ...assets().map((v, i) => {
-      const role =
-        job.order?.specialists &&
-        v.kind === 'rig' &&
-        (job.order.history[v.turn - 1]?.role || step().role)
-      return new Option(
-        (i && job.order?.workflow !== 'one-shot' && job.takes.some(t => t.id !== v.id && t.name === v.name)
-          ? 'Take ' + i + ' · ' : '') +
-          (rigs(role) ? roles[role].title + ' · ' : '') +
-          fileLabel(v),
-        v.id,
-        false,
-        v.id === a.id
-      )
-    })
-  )
+  $('take').replaceChildren(...assets().map((v) => new Option(takeName(v), v.id, false, v.id === a.id)))
   $('compare').hidden = assets().length <= 1
   for (const [id, kind] of Object.entries(views)) {
     const b = $(id),
@@ -1087,10 +1084,24 @@ async function switchTo(a, load = true) {
   if (load && desk) await persist()
 }
 $('take').onchange = safe(() => switchTo(find($('take').value)))
+let peerId = null
 function setPair(on) {
-  const a = assets()[0]
-  stage.pair(on ? a : null, 'Original', selected.kind === 'drawing' ? 'Drawing' : 'Live rig')
+  const others = assets().filter((a) => a !== selected)
+  const left = others.find((a) => a.id === peerId) || others[0]
+  // With one take there is nothing to choose, so the plain labels are enough.
+  const choose = others.length > 1
+  $('peerTake').hidden = !choose
+  $('peerLabel').hidden = choose
+  $('peerTake').replaceChildren(
+    ...others.map((a) => new Option(a.kind === 'original' ? 'Original' : takeName(a), a.id, false, a === left))
+  )
+  stage.pair(on ? left : null, 'Original',
+    choose ? takeName(selected) : selected.kind === 'drawing' ? 'Drawing' : 'Live rig')
   renderAnchor()
+}
+$('peerTake').onchange = () => {
+  peerId = $('peerTake').value
+  setPair(true)
 }
 $('pair').onclick = () => {
   if (isSplit()) labels(selected)
@@ -1115,6 +1126,7 @@ async function show() {
   samples.reset()
   const review = isReview()
   if (stage.isPaired()) stage.pair(null)
+  peerId = null
   $('commission').hidden = review
   $('review').hidden = !review
   $('stage').classList.toggle('review', review || !!job.source)
