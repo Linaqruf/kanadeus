@@ -1,7 +1,7 @@
 import { roles, stagesFor, maxRevisions } from '../kit/src/studio.js'
 import { faceSummary } from '../kit/src/blind.js'
 import { $, tag } from './ui.js'
-import { earlierNote } from './project.js'
+import { earlierNote, uncheckedNote } from './project.js'
 
 const briefs = {
   artist: 'Prepare artist brief',
@@ -23,6 +23,8 @@ function guidance(job, s, connected, revision, hasScene) {
   if (!s && job.takes.length) {
     if (job.notes.some(n => !earlierNote(job, n)))
       return 'Choose Return with notes for a revision. You can export a copy anytime.'
+    if (job.notes.some(n => uncheckedNote(job, n)))
+      return 'Check your earlier notes below against this take. Mark each one as fixed or still open.'
     if (!connected && !job.takes.some((a) => a.kind === 'rig'))
       return 'Drawing loaded. Choose Import take again and open the .iki rig to watch it move.'
     if (!connected && !job.takes.some((a) => a.kind === 'drawing'))

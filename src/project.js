@@ -135,6 +135,8 @@ export function earlierNote(job, note) {
   const kind = job.takes[at]?.kind || 'rig'
   return count > 0 && job.takes.slice(count).some(t => t.kind === kind)
 }
+// The client decides whether a newer take solved an earlier note.
+export const uncheckedNote = (job, note) => note.check !== 'fixed' && earlierNote(job, note)
 export const initial = () => ({
   format: 'kanadeus-1',
   source: null,
@@ -240,6 +242,7 @@ export async function validateProject(p) {
   for (const n of [...p.notes, p.pin].filter(Boolean)) {
     if (n.takeCount != null)
       verify(Number.isSafeInteger(n.takeCount) && n.takeCount >= 0 && n.takeCount <= p.takes.length, 'Invalid note history.')
+    if (n.check != null) verify(['fixed', 'open'].includes(n.check), 'Invalid note status.')
     if (n.viewHeight != null)
       verify(Number.isSafeInteger(n.viewHeight) && n.viewHeight > 0, 'Invalid viewing height.')
     if (n.preview != null)

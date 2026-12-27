@@ -8,6 +8,7 @@ import { promisify } from 'node:util'
 import { checkStorage } from './storage.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
 import { chromium } from 'playwright-core'
+import { checkNotes } from './notes.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 const root = path.resolve(process.argv[2] || 'dist/windows')
 const notices = ['LICENSE', 'NOTICE', 'IKI-LICENSE.txt']
@@ -837,6 +838,7 @@ try {
   console.log(
     'PASS · interrupted delivery stays pending, retries once and reopens with the correct take'
   )
+  await checkNotes(await open(url('Studio.html'), 1366, 768), png)
   await checkFork(client, readJSON)
   await checkConflict(local.url)
   await checkJourney(local.url, painting, layers)

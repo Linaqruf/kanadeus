@@ -12,6 +12,7 @@ import * as stage from './stage.js'
 import {
   initial,
   earlierNote,
+  uncheckedNote,
   orderFrom,
   sameBrief,
   local,
@@ -221,6 +222,7 @@ $('guide').onclick = () =>
     guideLine('Compare', 'Choose Split. Drag the divider to compare the take with the original.'),
     guideLine('Inspect rig', 'Move across the green stage to guide the eyes during idle motion. Try a gesture or move a slider. Back to desk restores your review.'),
     guideLine('Revise', 'Pause and use the left or right arrow on the timeline to move by 0.01 seconds. Pin a detail and choose Keep note.'),
+    guideLine('Earlier notes', 'After a new take, look at each earlier note again. Mark it as fixed or still open. Open notes go into your next request.'),
     guideLine('Finish', 'Choose Accept & finish on the rig you want to keep. Export your project or start a new commission.'),
     desk
       ? 'Stop waiting withdraws the request here. Stop your agent in chat too.'
@@ -460,6 +462,7 @@ const notesText = () =>
         n.number +
         ' · ' +
         noteLabel(n) +
+        (n.check === 'fixed' ? ' · Fixed' : '') +
         (n.preview ? ' · feedback/pin-' + n.number + '.png' : '') +
         '\n' +
         n.text
@@ -902,9 +905,46 @@ $('returnPin').onclick = safe(async () => {
   returnToArt()
 })
 const nextNumber = () => Math.max(job.lastNote || 0, 0, ...job.notes.map((n) => n.number || 0)) + 1
+// Put a note back into the next request.
+function resend(n) {
+  n.takeCount = job.takes.length
+  if (!step()) n.pending = true
+}
+// Ask about each earlier note once a newer take of the same kind is here.
+function noteCheck(n) {
+  const row = tag('div', '', 'row noteCheck')
+  const mark = (check) => {
+    n.check = check
+    if (check === 'open') resend(n)
+    renderNotes()
+    changed(true)
+  }
+  if (n.check === 'fixed') {
+    row.append(tag('strong', '✓ Fixed'), action('Reopen', () => mark('open'), 'link'))
+    return row
+  }
+  const kind = find(n.asset).kind
+  const look = async () => {
+    const latest = job.takes.findLast((t) => t.kind === kind)
+    await switchTo(latest)
+    restoreView(n)
+    $('pin').textContent = n.number
+    stage.setPin(n.x == null ? null : { ...n, asset: latest.id })
+    returnToArt()
+  }
+  row.append(
+    action('See it in the new take', look, 'link'),
+    action('Fixed', () => mark('fixed')),
+    action('Still open', () => mark('open'))
+  )
+  return row
+}
 function renderNotes() {
   if (job.order && job.takes.length) renderStep()
-  $('noteCount').textContent = job.notes.length ? '(' + job.notes.length + ')' : ''
+  const unchecked = job.notes.filter((n) => uncheckedNote(job, n)).length
+  $('noteCount').textContent = job.notes.length
+    ? '(' + job.notes.length + (unchecked ? ' · ' + unchecked + ' to check' : '') + ')'
+    : ''
   $('notes').replaceChildren(
     ...job.notes.map((n) => {
       const jump = async () => {
@@ -932,8 +972,8 @@ function renderNotes() {
                 return
               }
               n.text = field.value.trim()
-              n.takeCount = job.takes.length
-              if (!step()) n.pending = true
+              if (n.check === 'fixed') delete n.check
+              resend(n)
               $('modal').close()
               renderNotes()
               changed(true)
@@ -953,14 +993,17 @@ function renderNotes() {
         row = tag('div', '', 'row'),
         button = action('', jump, 'jump')
       const text = tag('span', n.text)
-      text.append(tag('small', (earlierNote(job, n) ? 'Earlier note · Edit to resend · ' : '') + noteLabel(n)))
+      text.append(tag('small', (earlierNote(job, n) ? 'Earlier note · ' : '') + noteLabel(n)))
       button.append(tag('b', n.number), text)
       row.append(
         action(n.neutral ? 'Show pose' : 'Jump to frame', jump, 'link'),
         action('Edit', edit, 'link'),
         action('Delete', remove, 'link')
       )
-      item.append(button, row)
+      item.append(button)
+      if (earlierNote(job, n)) item.append(noteCheck(n))
+      item.append(row)
+      item.classList.toggle('fixed', n.check === 'fixed')
       return item
     })
   )

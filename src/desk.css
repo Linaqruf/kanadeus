@@ -1184,6 +1184,28 @@ dialog:has(.retouchProof) {
 #notes .link:first-child {
   margin-right: auto;
 }
+#notes .noteCheck {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 4px;
+}
+#notes .noteCheck .secondary {
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+#notes .noteCheck .link {
+  color: var(--ink);
+  font-weight: 600;
+}
+#notes .noteCheck strong {
+  margin-right: auto;
+  font-size: 13px;
+}
+#notes .fixed .jump {
+  color: var(--muted);
+}
 #stage.review {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
