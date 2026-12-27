@@ -47,6 +47,7 @@
   "tools/review.mjs",
   "tools/rig.mjs",
   "tools/settings.mjs",
+  "tools/split.mjs",
   "tools/stack-proof.mjs",
   "tools/travel.mjs",
   "tools/watch.mjs"

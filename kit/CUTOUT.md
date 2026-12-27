@@ -29,6 +29,44 @@ Set `artwork` to `"cutout"` in commission.json. Place `reference.png` in the kit
 - Each entry accepts `mask` or `visible`, plus optional `hidden`. A wholly occluded layer may have only `hidden`. An optional `file` supplies a combined PNG that must agree with the split. Blank layers fail.
 - For an extra expression surface use `alternate` alone as the PNG path. Supported roles are `mouth_inner`, `mouth_teeth`, `mouth_tongue`, `lip_lower`, `blush_L` and `blush_R`. Follow the mouth grouping in the layer contract. Alternates are excluded from the painting check. Inspect their actual visibility in the export.
 
+## Start from one flat picture
+
+This step is experimental. `npm run split` turns rough shapes into the masks, hidden paint and manifest described above. You decide what the parts are and where they continue. The tool moves each rough edge to the drawn one, keeps every visible pixel and paints what lies behind a part in front. It needs `reference.png` in the kit root.
+
+1. **Look through a grid.** Save the whole picture first, then every area with detail. The numbers along the edges are pixels of the original, so points can be read off directly.
+
+   ```sh
+   npm run split -- --grid grid-all.png
+   npm run split -- --grid grid-eye.png 420,455,160,110
+   ```
+
+   Make a separate view for each eye, the mouth, the fringe, the side hair and the collar. An area of 100 to 200 pixels gives points that are right to about a pixel.
+2. **Write the shapes** in `shapes.json`, from back to front. Describe each part as if nothing covered it, like a paper cutout. The face continues below the fringe, the eye white below the iris, the neck below the chin.
+
+   ```json
+   {
+     "parts": [
+       {"id":"hair_back","shapes":[[[270,405],[640,120],[985,500],[640,770]]]},
+       {"id":"face","shapes":[[[430,400],[850,400],[800,700],[640,810],[480,700]]]},
+       {"id":"eye_R","slack":3,"shapes":[[[452,510],[490,486],[562,503],[545,547],[482,550]]]},
+       {"id":"mouth_inner","alternate":true,"color":"#6e2430","shapes":[[[600,698],[674,698],[637,725]]]},
+       {"id":"lip_upper","ink":true,"shapes":[[[592,688],[676,688],[676,708],[592,708]]]}
+     ]
+   }
+   ```
+
+   - `slack` is how many pixels an edge may move. It has to be larger than the error of your points. Set it once next to `parts` for the whole picture, where the default is about 1% of the longer side, and per part where neighbors are close. Use about 3 on eyes read from a close view.
+   - `ink` picks only the drawn line inside a loose shape. Use it for a mouth line or a thin brow.
+   - `color` sets the hidden paint when nearly nothing of a part is visible.
+   - `alternate` draws an expression surface that the picture does not show, in one flat color.
+   - `holes` takes shapes to leave out, such as the opening of a sleeve.
+3. **Separate what moves on its own.** Give the upper lash and the lower lash (`lash_lower_R`, `lash_lower_L`) their own parts. In one part the lower lash stays behind when the eye closes, and the lid sits too high. Separate the side hair from the fringe, and the neck and the inside of a collar from the body.
+   A mouth that is drawn shut needs care, because the three lip layers expect an open one and would pull it together at rest. Make only the drawn line `lip_upper`, leave a shadow under the lip on the face, and add `mouth_inner` and a skin colored `lip_lower` as alternates below the line. Then give the rig the height of the drawn line in a fitting module: `export const rigOptions = { closedMouth: { line: [[596,698],[637,697],[678,698]] } }`.
+4. **Split and look.** Run `npm run split -- shapes.json parts-01` and open `parts-01/check.png`. It shows who owns which pixel and every part with its hidden paint. Correct the points of a part that is incomplete, holds a piece of its neighbor or has the wrong hidden color, then split into a new folder.
+5. Continue below with `npm run cutout`. Then check the closed lids, the smile and both turns of the rig up close. That is where a wrong cut shows first.
+
+Flat, clearly outlined drawings work best. Soft shading, thin brows and hair behind the body need more correction by hand, and hidden paint is a calm continuation without drawn folds or strands. Paint over a fill in `parts-01/fills` where more detail is needed.
+
 ## Verify, fit and review
 
 Run from the kit root with unused output folders.

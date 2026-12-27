@@ -1,5 +1,6 @@
 {
   "handoff": "node tools/handoff.mjs",
+  "split": "node tools/split.mjs",
   "cutout": "node tools/cutout.mjs",
   "build": "node tools/bundle.mjs",
   "rig": "node tools/rig.mjs",

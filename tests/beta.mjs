@@ -1,6 +1,7 @@
 // Point at a freshly extracted beta. Keep all user data outside the release.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { checkSplit } from './split.mjs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
@@ -77,6 +78,7 @@ assert.equal(JSON.parse(offline['package-lock.json']).name, JSON.parse(offline['
 console.log('PASS · public package, lesson media and matching commission tools')
 const library = fs.mkdtempSync(path.join(path.dirname(root), 'beta-qa-'))
 console.log(library)
+await checkSplit(offline, library)
 await checkStorage(library)
 if (process.platform === 'win32') {
   const cmd = spawnSync(
