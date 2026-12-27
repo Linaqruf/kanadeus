@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { checkStorage } from './storage.mjs'
+import { checkNotice } from './notice.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
 import { chromium } from 'playwright-core'
 import { createCanvas } from '@napi-rs/canvas'
@@ -840,6 +841,7 @@ try {
   await checkFork(client, readJSON)
   await checkConflict(local.url)
   await checkJourney(local.url, painting, layers)
+  await checkNotice(await open(local.url, 1366, 768), png)
   assert.deepEqual(errors, [])
   console.log(
     'PASS · local desktop, compact lesson, Redraw request, agent ticket, restored library and no external browser requests'
