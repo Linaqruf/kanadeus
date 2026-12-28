@@ -3,8 +3,9 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { library, check } from './store.mjs'
+import { started } from '../kit/tools/entry.mjs'
 
 // The build embeds the same allowlisted tools as the offline ZIP.
 const base = path.dirname(fileURLToPath(import.meta.url))
@@ -96,8 +97,13 @@ export async function serve(agentTools, { root = path.join(base, 'library'), por
   return { server, url: 'http://' + host + ':' + server.address().port + '/' }
 }
 export async function start(serve) {
-  if (!process.argv[1] || pathToFileURL(process.argv[1]).href !== import.meta.url) return
+  if (!started(import.meta.url)) return
   const port = Number(process.env.KANADEUS_PORT || 4317)
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    console.error('KANADEUS_PORT is ' + process.env.KANADEUS_PORT + '. Use a number up to 65535 without quotes.')
+    process.exitCode = 1
+    return
+  }
   const root = path.resolve(process.env.KANADEUS_HOME || path.join(base, 'library'))
   let url
   try {
