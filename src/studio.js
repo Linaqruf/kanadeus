@@ -125,6 +125,9 @@ function pauseAutosave() {
 function pauseForConflict(error) {
   if (!autosave) return
   pauseAutosave()
+  // Even an unedited tab can now hold the only copy of its revision.
+  // A successful save after resuming will mark it safe to close again.
+  savedNumber = -1
   const warn = () => {
     if (autosave) return
     if ($('modal').open) return $('modal').addEventListener('close', warn, { once: true })
@@ -169,8 +172,10 @@ $('clear').onclick = safe(async () => {
     try {
       await local('delete')
     } catch (e) {
-      if (e.status !== 409) throw e
-      return pauseForConflict(e)
+      if (e.status === 409) return pauseForConflict(e)
+      // The pending save was canceled. Respect the request to clear the copy.
+      if (savedNumber !== editNumber) $('saveState').textContent = 'Unsaved · Save project file'
+      throw e
     }
     pauseAutosave()
   } else {

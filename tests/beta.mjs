@@ -7,6 +7,7 @@ import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import { checkStorage } from './storage.mjs'
+import { configuredPort } from '../local/server.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
 import { chromium } from 'playwright-core'
 import { createCanvas } from '@napi-rs/canvas'
@@ -29,6 +30,9 @@ const url = (name) => pathToFileURL(path.join(root, name)).href
 for (const other of ['Start Kanadeus.cmd', 'start-kanadeus.sh'])
   assert.equal(pageSource.includes(other), other === launcher, 'The studio must name the launcher in this package')
 const { serve, agentTools: libraryKit } = await import(url('start.mjs'))
+for (const [setting, port] of [[undefined, 4317], ['', 4317], ['0', 0], ['65535', 65535]])
+  assert.equal(configuredPort(setting), port)
+console.log('PASS · absent and empty port settings use the default, zero requests a free port')
 const resource = pageSource.match(/<script id="resources" type="application\/json">([^<]+)<\/script>/)
 assert.ok(resource, 'Missing offline resources')
 const media = JSON.parse(resource[1])
@@ -252,6 +256,8 @@ async function checkConflict(url) {
   console.log('PASS · two-tab conflicts preserve canceled edits and allow explicit recovery')
 }
 
+const warnsOnExit = (page) => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })))
+
 // Studio.html keeps one working copy for every tab of this browser.
 async function checkTabs() {
   const tabs = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' })
@@ -271,10 +277,13 @@ async function checkTabs() {
   assert.equal(await second.inputValue('#direction'), 'One')
   // Saving twice from the same author must invalidate tabs opened between saves.
   const staleClear = await tab()
+  assert.equal(await warnsOnExit(staleClear), false, 'Restored drafts start clean')
   await first.fill('#direction', 'One, continued')
   await saved(first)
   await staleClear.click('#clear')
   await staleClear.waitForSelector('#modal[open]')
+  await staleClear.click('#close')
+  assert.ok(await warnsOnExit(staleClear), 'The stale copy only exists in this tab')
   assert.equal(await stored(), 'One, continued', 'A stale clear must preserve the second save')
   await staleClear.close()
   await second.fill('#direction', 'Old copy')
@@ -305,28 +314,30 @@ async function checkTabs() {
   await first.click('#clear')
   await saved(first)
   assert.equal(await stored(), 'Stale draft')
-  assert.equal(await first.evaluate(() =>
-    dispatchEvent(new Event('beforeunload', { cancelable: true }))), true, 'A confirmed save clears the warning')
+  assert.equal(await warnsOnExit(first), false, 'A confirmed save clears the warning')
   await second.click('#clear')
   await second.waitForSelector('#modal[open]')
   assert.equal(await stored(), 'Stale draft', 'Clearing a stale tab must not delete a newer copy')
   const older = await tab()
+  const cleared = await tab()
   await first.click('#clear')
   await first.waitForFunction(() => document.querySelector('#saveState').textContent === 'Session only')
+  await cleared.click('#clear')
+  await cleared.waitForSelector('#modal[open]')
+  assert.ok(await warnsOnExit(cleared), 'Another tab deleted this unedited copy')
+  await cleared.close()
   await older.fill('#direction', 'Still working')
   await older.waitForSelector('#modal[open]')
   assert.equal(await older.innerText('#modalTitle'), 'Another tab cleared the local copy')
   assert.doesNotMatch(await older.innerText('#content'), /Reload/)
   assert.equal(await stored(), '')
-  assert.ok(await older.evaluate(() =>
-    !dispatchEvent(new Event('beforeunload', { cancelable: true }))), 'Warn before losing unsaved edits')
+  assert.ok(await warnsOnExit(older), 'Warn before losing unsaved edits')
   const rescued = await download(older, () => older.locator('#content button.primary').click())
   assert.ok(rescued.includes('Still working'))
-  assert.ok(await older.evaluate(() =>
-    !dispatchEvent(new Event('beforeunload', { cancelable: true }))), 'Starting an export cannot confirm a save')
+  assert.ok(await warnsOnExit(older), 'Starting an export cannot confirm a save')
   await older.click('#close')
   await older.fill('#direction', 'After backup')
-  assert.ok(await older.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true }))))
+  assert.ok(await warnsOnExit(older))
   // Let a user finish copying the brief before showing a pending conflict.
   await first.click('#clear')
   await saved(first)
@@ -347,20 +358,40 @@ async function checkTabs() {
   assert.equal(await interrupted.innerText('#modalTitle'), 'Another tab has a newer copy')
   assert.equal(await stored(true), 'Latest brief')
   // A failed clear must leave autosave enabled and the previous copy intact.
-  await first.evaluate(() => {
+  const abortNextClear = () => first.evaluate(() => {
     const remove = IDBObjectStore.prototype.delete
     IDBObjectStore.prototype.delete = function () {
       IDBObjectStore.prototype.delete = remove
       this.transaction.abort()
     }
   })
+  await abortNextClear()
   await first.click('#clear')
   await first.waitForSelector('#toast:visible')
   assert.equal(await first.innerText('#clear'), 'Clear local copy')
+  assert.equal(await first.innerText('#saveState'), 'Draft saved locally')
+  assert.equal(await warnsOnExit(first), false)
+  assert.equal(await stored(true), 'Latest brief')
+  // Trigger clear in the same turn as the edit, before the autosave timer can fire.
+  await abortNextClear()
+  await first.evaluate(() => {
+    const field = document.querySelector('#direction')
+    field.value = 'Pending edit'
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    document.querySelector('#clear').click()
+  })
+  await first.waitForFunction(() => document.querySelector('#saveState').textContent.startsWith('Unsaved'))
+  await first.evaluate(() => dispatchEvent(new Event('pagehide')))
+  await delay(400)
+  assert.equal(await first.innerText('#saveState'), 'Unsaved · Save project file')
+  assert.ok(await warnsOnExit(first))
+  assert.equal(await first.inputValue('#direction'), 'Pending edit')
   assert.equal(await stored(true), 'Latest brief')
   await first.fill('#direction', 'After failed clear')
   await saved(first)
+  assert.equal(await warnsOnExit(first), false)
   assert.equal(await stored(true), 'After failed clear')
+  console.log('PASS · a failed clear distinguishes saved and pending drafts and the next edit recovers')
   await tabs.close()
   console.log('PASS · a second tab cannot silently replace the offline working copy')
 }
@@ -1463,6 +1494,7 @@ async function checkMotionReview(painting, layers, model) {
   await pending.click('#acceptRig')
   await pending.waitForSelector('#modal[open]')
   assert.equal(await pending.innerText('#modalTitle'), 'Another tab has a newer copy')
+  assert.ok(await warnsOnExit(pending), 'A rejected acceptance leaves the old draft in this tab')
   assert.ok(await pending.isVisible('#acceptRig'), 'A rejected save must not mark a rig as accepted')
   const accepted = await tab()
   await p.click('#reopenReview')
@@ -1470,6 +1502,7 @@ async function checkMotionReview(painting, layers, model) {
   await accepted.click('#reopenReview')
   await accepted.waitForSelector('#modal[open]')
   assert.equal(await accepted.innerText('#modalTitle'), 'Another tab has a newer copy')
+  assert.ok(await warnsOnExit(accepted), 'A rejected reopen leaves the accepted version in this tab')
   assert.ok(await accepted.isVisible('#exportProject'), 'A rejected save must not reopen an accepted rig')
   await tabs.close()
   console.log('PASS · stale tabs cannot silently finish or reopen a rig')
