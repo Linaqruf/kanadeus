@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { checkOutfits } from './outfits.mjs'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -1070,6 +1071,7 @@ try {
   )
   await checkFork(client, readJSON)
   await checkConflict(local.url)
+  await checkOutfits(browser, offline, library)
   await checkJourney(local.url, painting, layers)
   assert.deepEqual(errors, [])
   console.log(
