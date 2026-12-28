@@ -52,5 +52,6 @@ Look whose outline runs between arm and torso. In most standing poses the chest,
 3. Give the arm the round cap of the shoulder and cut toward the armpit, along a drawn fold if there is one. A shoulder left on the body stays behind as a stub when the arm rises.
 4. Give the dark outline between both to the body, including its soft edge. Leftover samples show up as a dotted line inside the raised arm.
 5. Continue hair or a braid that hangs behind the arm.
+6. Look for a shadow that the chest casts on the upper arm. It stays there when the arm rises. **Keep pixels** can't remove it, so agree on small arm movements or offer a redraw of the arms.
 
 Check each shoulder enlarged at 10°, 20° and the full 32° on a colored background, then with a bent elbow. A small full view hides all of these faults.
