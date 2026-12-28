@@ -33,8 +33,10 @@ function busyState(value) {
   for (const el of document.querySelectorAll('button:not(#setBtn),select,input[type=range]'))
     el.disabled = value || !model
 }
+// A chosen size belongs to the character. It stays in the idle, in the scene and after a reset.
+const lasting = (id) => id.startsWith('ParamSize_')
 const defaults = () => {
-  for (const q of model.parameters) player.setParameter(q.id, q.default)
+  for (const q of model.parameters) if (!lasting(q.id)) player.setParameter(q.id, q.default)
 }
 function set(values) {
   for (const [id, v] of Object.entries(values))
@@ -117,6 +119,7 @@ function tick(now) {
         const u = Math.min(1, (clock - settling.at) / 420),
           blend = u * u * (3 - 2 * u)
         for (const p of model.parameters) {
+          if (lasting(p.id)) continue
           const from = settling.pose[p.id.slice(5)] ?? p.default
           const to = player.getParameter(p.id)
           player.setParameter(p.id, p.id.startsWith('ParamSwap_') ? to : from + (to - from) * blend)
@@ -147,8 +150,8 @@ function controls() {
   $('sliders').replaceChildren()
   sliders.length = 0
   const extra = model.parameters
-    .filter((p) => p.id.startsWith('ParamDetail_'))
-    .map((p) => [p.name || p.id.slice(12), p.id.slice(5)])
+    .filter((p) => p.id.startsWith('ParamDetail_') || lasting(p.id))
+    .map((p) => [p.name || p.id.slice(p.id.indexOf('_') + 1), p.id.slice(5)])
   $('details').hidden = !extra.length
   $('detailControls').replaceChildren()
   for (const [label, ...keys] of [
@@ -174,6 +177,11 @@ function controls() {
     input.setAttribute('aria-label', label)
     input.oninput = () => {
       const val = Number(input.value)
+      if (lasting(ids[0])) {
+        player.setParameter(ids[0], val)
+        draw()
+        return
+      }
       if (mode !== 'pose') {
         const frozen = paused
         transition('pose')
@@ -183,7 +191,7 @@ function controls() {
       inspect({})
     }
     row.append(text, input, out)
-    $(ids[0].startsWith('ParamDetail_') ? 'detailControls' : 'sliders').append(row)
+    $(/^Param(Detail|Size)_/.test(ids[0]) ? 'detailControls' : 'sliders').append(row)
     sliders.push({ ids, input, out })
   }
 }
