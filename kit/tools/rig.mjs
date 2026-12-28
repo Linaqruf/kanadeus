@@ -111,6 +111,27 @@ if (
     const { layers, ...proof } = checkedStack.report
     report.cutout = { ...proof, layers: layers.length }
   }
+  // A second forearm hangs from the elbow. Name a drawing whose lower end sits beside it.
+  for (const side of ['R', 'L']) {
+    const joint = model.deformers.find((d) => d.id === 'armPoseDeformer_' + side),
+      bytes = painted.get(`forearm_pose_${side}.png`)
+    if (!joint || !bytes) continue
+    const image = await loadImage(bytes),
+      g = createCanvas(image.width, image.height).getContext('2d')
+    g.drawImage(image, 0, 0)
+    const { data: px } = g.getImageData(0, 0, image.width, image.height),
+      row = []
+    for (let y = image.height - 1; y >= 0 && !row.length; y--)
+      for (let x = 0; x < image.width; x++) if (px[(y * image.width + x) * 4 + 3] > 127) row.push([x, y])
+    if (!row.length) continue
+    const elbow = [joint.pivot.x + image.width / 2, image.height / 2 - joint.pivot.y].map(Math.round),
+      end = [Math.round((row[0][0] + row.at(-1)[0]) / 2), row[0][1]],
+      arm = model.parts.find((p) => p.id === 'arm_' + side)
+    if (Math.abs(end[0] - elbow[0]) <= arm.width * 0.15 && end[1] >= elbow[1] && end[1] - elbow[1] <= arm.width) continue
+    const note = `forearm_pose_${side} ends at ${end}, but the elbow of arm_${side} is at ${elbow}. Center its lower end there.`
+    ;(report.notes ??= []).push(note)
+    console.log(note)
+  }
   if (program?.follow !== undefined) {
     linkBends(model, program.follow)
     report.follow = program.follow

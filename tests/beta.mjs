@@ -7,6 +7,7 @@ import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import { checkStorage } from './storage.mjs'
+import { checkHiddenHand } from './hands.mjs'
 import { configuredPort } from '../local/server.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
 import { chromium } from 'playwright-core'
@@ -1071,6 +1072,7 @@ try {
     'PASS · interrupted delivery stays pending, retries once and reopens with the correct take'
   )
   await checkFork(client, readJSON)
+  await checkHiddenHand(browser, offline, library)
   await checkConflict(local.url)
   await checkJourney(local.url, painting, layers)
   assert.deepEqual(errors, [])

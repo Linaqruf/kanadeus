@@ -27,7 +27,7 @@ Set `artwork` to `"cutout"` in commission.json. Place `reference.png` in the kit
 - For an opaque source, include `"background":"paper.png"` at the top level when needed. Put unassigned background pixels there exactly as supplied. The background stays out of the character rig. Never use it to hide missing character parts. A partly transparent character edge must have transparent paper beneath it. An opaque image with baked-in edge colors can retain a fringe on another backdrop. Inspect it on light and dark.
 - Use unique IDs and roles. The role defaults to the ID. Use letters, digits, underscores and hyphens for names. PNG paths are relative to the stack folder, with forward slashes.
 - Each entry accepts `mask` or `visible`, plus optional `hidden`. A wholly occluded layer may have only `hidden`. An optional `file` supplies a combined PNG that must agree with the split. Blank layers fail.
-- For an extra expression surface use `alternate` alone as the PNG path. Supported roles are `mouth_inner`, `mouth_teeth`, `mouth_tongue`, `lip_lower`, `blush_L` and `blush_R`. Follow the mouth grouping in the layer contract. Alternates are excluded from the painting check. Inspect their actual visibility in the export.
+- For an extra expression surface use `alternate` alone as the PNG path. Supported roles are `mouth_inner`, `mouth_teeth`, `mouth_tongue`, `lip_lower`, `blush_L` and `blush_R`, and `forearm_pose_L` and `forearm_pose_R` for [a hand the picture hides](#a-hand-the-picture-hides). Follow the mouth grouping in the layer contract. Alternates are excluded from the painting check. Inspect their actual visibility in the export.
 
 ## Verify, fit and review
 
@@ -55,3 +55,20 @@ Look whose outline runs between arm and torso. In most standing poses the chest,
 6. Look for a shadow that the chest casts on the upper arm. It stays there when the arm rises. **Keep pixels** can't remove it, so agree on small arm movements or offer a redraw of the arms.
 
 Check each shoulder enlarged at 10°, 20° and the full 32° on a colored background, then with a bent elbow. A small full view hides all of these faults.
+
+## A hand the picture hides
+
+A hand behind the back or in a pocket is not in the picture. No tool can recover it. To show it, someone has to draw it, and the client should know that this part is new.
+
+1. **Ask before drawing.** Name what is missing and what it is needed for. Ask for a second picture or a reference with the same hand. Without one, take size, skin, nails, glove and cuff from the visible hand and mirror them. Show the drawing for approval before you rig it.
+2. **Keep the resting picture.** Paint `arm_R` as usual: the visible upper arm from the source, the covered rest as hidden paint. List it below `body`.
+3. **Draw the second view.** Paint a raised forearm with its hand on the same canvas, as `forearm_pose_R`. It points up from the elbow. Center its lower end on the elbow of `arm_R` and give it the same width there. The builder prints both positions if they don't meet. Match line width, light and colors of the visible arm.
+4. **Add it as an alternate.** List it after the hair, so the hand passes in front of the face:
+
+   ```json
+   { "id": "forearm_pose_R", "alternate": "forearm-pose-R.png" }
+   ```
+
+5. **Check the switch.** **Show right hand** on the take page brings it out. Look at 0, 0.5 and 1. Halfway both forearms are partly transparent, so let a scene pass that point quickly or while the hand is behind the body.
+
+The resting picture stays exact, because the second view is hidden there. This covers a raised hand, for example to wave or point. A hand on the hip, crossed arms or a turned body are other drawings. Offer a second picture as its own take for those.
