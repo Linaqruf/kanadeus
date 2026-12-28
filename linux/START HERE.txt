@@ -1,4 +1,4 @@
-Kanadeus v0.1 beta for Linux
+Kanadeus v0.1.1 beta for Linux
 
 TRY THE OFFLINE LESSON
 1. Extract the ZIP into a new folder in your home directory.

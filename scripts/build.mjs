@@ -125,7 +125,7 @@ const packages = {
   ),
 }
 // The public tag omits patch zero and the beta build number.
-const tag = pkg.version.replace(/^(\d+\.\d+)\.0-beta\.\d+$/, '$1-beta')
+const tag = pkg.version.replace(/-beta\.\d+$/, '-beta').replace(/\.0-beta$/, '-beta')
 for (const [system, entries] of Object.entries(packages)) {
   const output = 'dist/' + system.toLowerCase()
   fs.mkdirSync(output, { recursive: true })
