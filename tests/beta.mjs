@@ -113,8 +113,8 @@ g.fillStyle = '#b86745'
 g.fillRect(90, 100, 332, 450)
 const png = art.toBuffer('image/png')
 const fixture = { name: 'Test shape.png', buffer: png, mimeType: 'image/png' }
-async function open(location, width, height) {
-  const p = await browser.newPage({
+async function open(location, width, height, tabs) {
+  const p = tabs ? await tabs.newPage() : await browser.newPage({
     viewport: { width, height },
     acceptDownloads: true,
     reducedMotion: 'reduce',
@@ -211,6 +211,67 @@ async function checkConflict(url) {
   await second.waitForSelector('body[data-ready]')
   assert.equal(await second.inputValue('#direction'), 'Three')
   console.log('PASS · two-tab conflicts preserve canceled edits and allow explicit recovery')
+}
+
+// Studio.html keeps one working copy for every tab of this browser.
+async function checkTabs() {
+  const tabs = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' })
+  const tab = () => open(url('Studio.html'), 1366, 768, tabs)
+  const saved = (page) =>
+    page.waitForFunction(() => document.querySelector('#saveState').textContent === 'Draft saved locally')
+  const stored = async () => {
+    const page = await tab()
+    const text = await page.inputValue('#direction')
+    await page.close()
+    return text
+  }
+  const conflict = async (page, title) => {
+    await page.waitForSelector('#modal[open]')
+    assert.equal(await page.innerText('#modalTitle'), title)
+    assert.equal(await page.innerText('#saveState'), 'Session only')
+  }
+  const settled = (page) =>
+    page.waitForFunction(() => !/^Saving/.test(document.querySelector('#saveState').textContent))
+  const first = await tab()
+  await first.fill('#direction', 'One')
+  await saved(first)
+  // The second tab opens a copy that the first one then saves again.
+  const second = await tab()
+  assert.equal(await second.inputValue('#direction'), 'One')
+  await first.fill('#direction', 'One, continued')
+  await saved(first)
+  await second.fill('#direction', 'Stale draft')
+  await settled(second)
+  assert.equal(await stored(), 'One, continued', 'A stale tab must not replace a newer copy')
+  await conflict(second, 'Another tab has a newer copy')
+  const backup = await download(second, () => second.locator('#content').getByText('Save project file', { exact: true }).click())
+  assert.ok(backup.includes('Stale draft'))
+  await second.click('#close')
+  assert.equal(await second.inputValue('#direction'), 'Stale draft')
+  // Resuming is the client's explicit choice to replace the other copy.
+  await second.click('#clear')
+  await saved(second)
+  assert.equal(await stored(), 'Stale draft')
+  const third = await tab()
+  await second.fill('#direction', 'Stale draft, continued')
+  await saved(second)
+  for (const page of [first, third]) {
+    await page.click('#clear')
+    await page.waitForFunction(() => document.querySelector('#clear').textContent === 'Resume autosave')
+    assert.equal(await stored(), 'Stale draft, continued', 'Clearing a stale tab must not delete a newer copy')
+    await conflict(page, 'Another tab has a newer copy')
+  }
+  // Clearing counts as a change too. Reloading would then open an empty project.
+  const fourth = await tab()
+  await second.click('#clear')
+  await second.waitForFunction(() => document.querySelector('#saveState').textContent === 'Session only')
+  await fourth.fill('#direction', 'Still here')
+  await settled(fourth)
+  assert.equal(await stored(), '', 'A stale tab must not bring back a cleared copy')
+  await conflict(fourth, 'Another tab cleared the local copy')
+  assert.doesNotMatch(await fourth.innerText('#content'), /Reload/)
+  await tabs.close()
+  console.log('PASS · a second tab cannot silently replace the offline working copy')
 }
 
 async function onScreen(p, selector) {
@@ -438,6 +499,7 @@ try {
   await p.waitForSelector('#heading')
   await p.close()
   console.log('PASS · damaged offline draft preserved and backup opened')
+  await checkTabs()
   const single = await open(url('Studio.html'), 1366, 768)
   await single.evaluate(() => {
     const dataTransfer = new DataTransfer()
