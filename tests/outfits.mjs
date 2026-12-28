@@ -48,6 +48,8 @@ export async function checkOutfits(browser, kit, folder) {
   }
   const joined = run('tools/wardrobe.mjs', 'shirt', 'dress', 'both', 'Dress')
   assert.equal(joined.status, 0, joined.stderr)
+  const info = JSON.parse(fs.readFileSync(path.join(cwd, 'both/inspection.json'), 'utf8'))
+  assert.ok(info.layers.some((l) => l.role === 'face') && info.parameters.includes('ParamSwap_Outfit_Dress'), 'Keep the crops for the review')
   assert.match(run('tools/wardrobe.mjs', 'both', 'dress', 'again', 'dress').stderr, /already has/)
 
   const p = await browser.newPage({ viewport: { width: 1200, height: 900 }, acceptDownloads: true })

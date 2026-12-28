@@ -62,6 +62,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { parts, parameters } = loadIkiModel(data)
   fs.mkdirSync(out, { recursive: true })
   fs.writeFileSync(path.join(out, 'character.iki'), data)
+  // The review reads the crops of head and shoes from here.
+  const info = path.join(first, 'inspection.json')
+  if (fs.existsSync(info)) {
+    const report = { ...JSON.parse(fs.readFileSync(info, 'utf8')), parts: parts.length, parameters: parameters.map((p) => p.id) }
+    fs.writeFileSync(path.join(out, 'inspection.json'), JSON.stringify(report, null, 2))
+  }
   await pack(out, data, 'character')
   console.log('Saved', out, 'with the outfit', label, '·', parts.length, 'parts,', parameters.length, 'controls')
 }
