@@ -97,6 +97,7 @@ for (const [i, { input, output }] of dynamics.frames.entries()) {
 import { inspect } from './inspection.mjs'
 import { playback } from './playback.mjs'
 import { prepareReader } from './face-proof.mjs'
+import { gapSheet, gapSpots } from './gaps.mjs'
 const finishFile = path.join(take, 'finish.json')
 const finishConfig = fs.existsSync(finishFile) ? JSON.parse(fs.readFileSync(finishFile, 'utf8')) : {}
 const finishSheets = inspect(parsed, finishConfig, poses)
@@ -146,7 +147,8 @@ if (info?.commission?.frame === 'full' && !poses.weightLeft)
   report.flags.push('Full body requested. Check custom stance and footwear by hand.')
 const pictures = {},
   motion = [],
-  peaks = []
+  peaks = [],
+  found = []
 const parts = parsed.parts
 const fade = parts.filter((p) =>
   p.bindings?.some((b) => b.parameter === 'ParamMouthOpenY' && b.channel === 'opacity')
@@ -178,7 +180,10 @@ try {
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; img-src blob: data:; connect-src data:"><body></body>'
   )
   await page.addScriptTag({ content: outputFiles[0].text })
-  Object.assign(report, await page.evaluate((data) => window.openRig(data), source))
+  Object.assign(
+    report,
+    await page.evaluate(([data, height]) => window.openRig(data, height), [source, finishConfig.viewHeight ?? 480])
+  )
   if (
     crop &&
     (crop[0] + crop[2] > report.modelSize.width + 0.1 ||
@@ -187,7 +192,8 @@ try {
     throw Error('Crop extends beyond the painted canvas.')
   fs.mkdirSync(filename('frames'), { recursive: true })
   for (const [id, values] of Object.entries(poses)) {
-    const { png, ...dif } = await page.evaluate((values) => window.capturePose(values), values)
+    const { png, gaps, ...dif } = await page.evaluate((values) => window.capturePose(values), values)
+    if (gaps.length) found.push({ pose: id, gaps })
     const buf = Buffer.from(png, 'base64')
     fs.writeFileSync(frameFile(out, id), buf)
     pictures[id] = await loadImage(buf)
@@ -206,11 +212,15 @@ try {
     .readFileSync(frameFile(out, 'rest'))
     .equals(fs.readFileSync(frameFile(out, 'return')))
   if (!report.sameRest) report.flags.push('Neutral changed after resetting all controls.')
-  const { frames, checks, floor } = await page.evaluate(
+  const { frames, checks, floor, open } = await page.evaluate(
     (box) => window.captureMotion(box),
     finishConfig.soles
   )
   if (floor) report.floor = floor
+  const spots = await gapSpots([...open, ...found], report.height, (at, box) =>
+    page.evaluate(([pose, box]) => window.openGap(pose, box), [poses[at] ?? at, box])
+  )
+  await gapSheet(spots, report, sheet, pictures.rest)
   report.timeline = checks
   report.largestSteps = [...checks].sort((a, b) => b.meanMaxDelta - a.meanMaxDelta).slice(0, 5)
   const peakTimes = []

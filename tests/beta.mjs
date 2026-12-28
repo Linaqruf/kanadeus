@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
+import { checkGaps } from './gaps.mjs'
 import { checkStorage } from './storage.mjs'
 import { configuredPort } from '../local/server.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
@@ -87,6 +88,7 @@ console.log('PASS · public package, lesson media and matching commission tools'
 const library = fs.mkdtempSync(path.join(path.dirname(root), 'beta-qa-'))
 console.log(library)
 await checkStorage(library)
+await checkGaps(offline, library)
 if (process.platform === 'win32' && !linux) {
   const cmd = spawnSync(
     'cmd.exe',

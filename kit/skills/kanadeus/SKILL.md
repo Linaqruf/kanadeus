@@ -65,6 +65,7 @@ Open the actual numbered sheets with your image viewer. Use the full frames for 
 - **04, 06, 07** Inspect the rehearsal, isolated change maps and fastest frames. Check where the roots attach, whether a sleeve grabs the jacket, whether a cuff clips a hand, and whether glints stay on the eye. Inspect combined turns with expression and speech. Check any custom gesture separately.
 - **08** Compare the same turn, reversal and stop with and without physics. Trace which moving input drives each loose piece. Check delay, settling, clipping, frozen channels and unintended motion. Distinguish actual spring output from scripted poses. Verify the neutral return.
 - **09** For standing characters inspect both shifts. The torso should carry weight, the feet should hold contact, and the silhouette should survive at the waist, wrists, knees and ankles. Verify the soles visually even when the pixel check passes.
+- **28** Background shows through between the named parts. Repair the missing underlayer before tuning motion. FINISH.md lists the causes.
 
 ## Revise and hand off
 
