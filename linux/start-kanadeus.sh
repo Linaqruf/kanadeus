@@ -7,10 +7,22 @@ cd "$(dirname "$self")" || exit 1
 # show its address, report problems and be stopped.
 if [ ! -t 0 ] && [ ! -t 1 ] && [ ! -t 2 ] &&
   [ -n "$DISPLAY$WAYLAND_DISPLAY" ] && [ "$KANADEUS_NO_OPEN" != 1 ]; then
-  command -v xdg-terminal-exec >/dev/null 2>&1 && exec xdg-terminal-exec "$self"
-  for terminal in x-terminal-emulator konsole xfce4-terminal xterm; do
-    command -v "$terminal" >/dev/null 2>&1 && exec "$terminal" -e "$self"
-  done
+  if [ "$KANADEUS_TERMINAL_TRIED" != 1 ]; then
+    export KANADEUS_TERMINAL_TRIED=1
+    command -v xdg-terminal-exec >/dev/null 2>&1 && exec xdg-terminal-exec "$self"
+    for terminal in gnome-terminal kgx ptyxis; do
+      command -v "$terminal" >/dev/null 2>&1 && exec "$terminal" -- "$self"
+    done
+    # Xfce parses -e as a command string. Keep the path as one argument.
+    command -v xfce4-terminal >/dev/null 2>&1 && exec xfce4-terminal -x "$self"
+    for terminal in x-terminal-emulator konsole xterm; do
+      command -v "$terminal" >/dev/null 2>&1 && exec "$terminal" -e "$self"
+    done
+  fi
+  hint='Open a terminal in the extracted folder and run ./start-kanadeus.sh.'
+  echo "$hint" >&2
+  command -v notify-send >/dev/null 2>&1 && notify-send Kanadeus "$hint"
+  exit 1
 fi
 
 stop() {

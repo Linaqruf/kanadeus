@@ -1,9 +1,15 @@
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-// True when a file was started directly, not imported. Node resolves junctions
-// and symlinks in import.meta.url but leaves the path in process.argv as typed.
+// Compare real files even when Node preserves the main module's symlink.
 export function started(url) {
   const file = process.argv[1]
-  return !!file && fs.existsSync(file) && fs.realpathSync(file) === fileURLToPath(url)
+  if (!file) return false
+  try {
+    return fs.realpathSync(file) === fs.realpathSync(fileURLToPath(url))
+  } catch (error) {
+    // A wrapper can be a pipe or a temporary script that has already gone.
+    if (['ENOENT', 'ENOTDIR', 'ELOOP', 'EINVAL'].includes(error.code)) return false
+    throw error
+  }
 }

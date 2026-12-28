@@ -8,7 +8,7 @@ import { library, check } from './store.mjs'
 import { started } from '../kit/tools/entry.mjs'
 
 // The build embeds the same allowlisted tools as the offline ZIP.
-const base = path.dirname(fileURLToPath(import.meta.url))
+const base = path.dirname(await fs.realpath(fileURLToPath(import.meta.url)))
 const host = '127.0.0.1'
 // Only reuse a listener for this installation and this library. Do not send
 // local paths, project information or the studio's API key in the probe.
@@ -98,9 +98,10 @@ export async function serve(agentTools, { root = path.join(base, 'library'), por
 }
 export async function start(serve) {
   if (!started(import.meta.url)) return
-  const port = Number(process.env.KANADEUS_PORT || 4317)
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    console.error('KANADEUS_PORT is ' + process.env.KANADEUS_PORT + '. Use a number up to 65535 without quotes.')
+  const setting = process.env.KANADEUS_PORT ?? '4317'
+  const port = Number(setting)
+  if (!/^[0-9]+$/.test(setting) || port > 65535) {
+    console.error('Invalid KANADEUS_PORT. Use a number from 0 to 65535 without quotes or spaces.')
     process.exitCode = 1
     return
   }

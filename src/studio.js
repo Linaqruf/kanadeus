@@ -84,11 +84,11 @@ let editNumber = 0,
   savedNumber = 0
 let deliveryWrite
 window.addEventListener('beforeunload', (event) => {
-  if (!autosave || savedNumber === editNumber) return
+  if (savedNumber === editNumber) return
   event.preventDefault()
   event.returnValue = true
 })
-async function persist(strict = false, previous) {
+async function persist(strict = false, snapshot) {
   clearTimeout(wait)
   wait = null
   if (!autosave) return
@@ -98,7 +98,7 @@ async function persist(strict = false, previous) {
   const edit = editNumber
   if (desk) {
     try {
-      await desk.save(previous ?? job, () => edit === editNumber)
+      await desk.save(snapshot ?? job, () => edit === editNumber)
       savedNumber = Math.max(savedNumber, edit)
     } catch (e) {
       $('saveState').textContent = 'Save failed · Export a copy'
@@ -108,12 +108,13 @@ async function persist(strict = false, previous) {
     return
   }
   try {
-    await local('put', job)
+    await local('put', snapshot ?? job)
     savedNumber = Math.max(savedNumber, edit)
     if (edit === editNumber && autosave) $('saveState').textContent = 'Draft saved locally'
   } catch (e) {
-    if (e.status === 409) return keepOtherCopy(e.cleared)
-    $('saveState').textContent = 'Save a file to keep this session'
+    if (e.status === 409) pauseForConflict(e)
+    else $('saveState').textContent = 'Save a file to keep this session'
+    if (strict) throw e
   }
 }
 function pauseAutosave() {
@@ -121,26 +122,26 @@ function pauseAutosave() {
   $('clear').textContent = 'Resume autosave'
   $('saveState').textContent = 'Session only'
 }
-function keepOtherCopy(cleared) {
+function pauseForConflict(error) {
+  if (!autosave) return
   pauseAutosave()
-  modal(
-    ...(cleared
-      ? [
-          'Another tab cleared the local copy',
-          'Autosave is paused in this tab. Your project stays open here until you close or reload the page.',
-          'Save a project file to keep it. Resume autosave stores a local copy again.',
-        ]
-      : [
-          'Another tab has a newer copy',
-          'Autosave is paused in this tab to preserve it. Reload this page to continue with the newer copy.',
-          'To keep what you see here, save a project file first. Resume autosave replaces the newer copy with this one.',
-        ]),
-    action('Save project file', save, 'primary')
-  )
+  const warn = () => {
+    if (autosave) return
+    if ($('modal').open) return $('modal').addEventListener('close', warn, { once: true })
+    modal(
+      error.cleared ? 'Another tab cleared the local copy' : 'Another tab has a newer copy',
+      'Autosave is paused here. Save a project file before leaving this tab to keep your work.',
+      error.cleared
+        ? 'Resume autosave to save this project locally again.'
+        : 'Reload to open the newer copy. Resume autosave replaces it with this one.',
+      action('Save project file', save, 'primary')
+    )
+  }
+  warn()
 }
 function changed(immediate = false) {
-  if (!autosave) return
   editNumber++
+  if (!autosave) return
   $('saveState').textContent = 'Saving locally…'
   if (immediate) {
     void persist()
@@ -165,15 +166,15 @@ $('clear').onclick = safe(async () => {
       return
     clearTimeout(wait)
     wait = null
-    autosave = false
     try {
       await local('delete')
     } catch (e) {
       if (e.status !== 409) throw e
-      return keepOtherCopy(e.cleared)
+      return pauseForConflict(e)
     }
     pauseAutosave()
   } else {
+    if (!confirm('Resume autosave? This project will replace any local copy saved by another tab.')) return
     await local('claim')
     autosave = true
     $('clear').textContent = 'Clear local copy'
@@ -402,6 +403,7 @@ async function save() {
     .replace(/[\\/:*?"<>|]/g, '-')
     .trim()
   const file = (name || 'Kanadeus') + '.kanadeus'
+  // A download can be canceled or blocked. Only a confirmed save clears the exit warning.
   download(file, await bundle(job), 'application/json')
   message('Download started. Check your downloads for ' + file + '.')
 }
@@ -534,11 +536,12 @@ $('download').onclick = () =>
   )
 // Commit the client's choice separately from a worker's delivery receipt.
 async function finishReview(accepted) {
-  await persist(true)
+  if (desk) await persist(true)
   if (desk?.updates().ticket) throw Error('Wait for the active request or choose Stop waiting first.')
   const next = { ...job, accepted, pin: null }
   if (desk) await desk.save(next, () => true)
-  else if (autosave) await local('put', next)
+  else if (autosave) await persist(true, next)
+  else changed()
   job = next
   if (accepted && stage.isPaired()) stage.pair(null)
   renderStep()

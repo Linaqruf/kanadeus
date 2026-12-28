@@ -384,6 +384,6 @@ export async function local(op, p) {
       revision = next
       resolve(copy.result)
     }
-    tx.onabort = tx.onerror = () => reject(conflict || tx.error)
+    tx.onabort = () => reject(conflict ?? tx.error ?? Error('The local copy was not changed. Try again.'))
   })
 }

@@ -885,7 +885,7 @@ dialog:has(.retouchProof) {
   scroll-padding-bottom: 88px;
 }
 /* On short or narrow desks the pinned footer would cover the Review selector. */
-@media (min-width: 1100px) and (min-height: 700px) {
+@media (min-width: 1100px) and (min-height: 750px) {
   #commission .prepareBar {
     position: sticky;
     bottom: 0;
@@ -940,7 +940,16 @@ dialog:has(.retouchProof) {
     padding-top: 10px;
   }
 }
-@media (min-width: 801px) and (max-height: 750px) {
+@media (min-width: 801px) and (max-height: 800px) {
+  #rail:has(#commission:not([hidden])) {
+    padding-inline: 21px;
+  }
+  #rail #commission h1 {
+    font-size: 23px;
+  }
+  #rail #commission {
+    gap: 8px;
+  }
   #rail #commission textarea {
     height: 59px;
   }
