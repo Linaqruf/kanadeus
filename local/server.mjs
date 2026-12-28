@@ -128,13 +128,13 @@ export async function start(serve) {
     }
     console.log('Kanadeus is already running at ' + url + '\nKeep the original launcher window open.')
   }
-  if (
-    process.platform === 'win32' &&
-    process.argv.includes('--open') &&
-    process.env.KANADEUS_NO_OPEN !== '1'
-  ) {
-    spawn('explorer.exe', [url], { stdio: 'ignore', windowsHide: true }).on('error', () =>
-      console.log('Open the address above in your browser.')
-    )
+  const linux = process.platform === 'linux'
+  const opener = linux ? 'xdg-open' : process.platform === 'win32' && 'explorer.exe'
+  if (opener && process.argv.includes('--open') && process.env.KANADEUS_NO_OPEN !== '1') {
+    const help = () => console.log('Open the address above in your browser.')
+    // xdg-open can become the browser. Its own session keeps Ctrl+C here from closing it.
+    const browser = spawn(opener, [url], { stdio: 'ignore', windowsHide: true, detached: linux })
+    browser.on('error', help)
+    if (linux) browser.on('exit', code => { if (code) help() }).unref()
   }
 }

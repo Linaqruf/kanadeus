@@ -5,24 +5,29 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
+import { setTimeout as delay } from 'node:timers/promises'
 import { checkStorage } from './storage.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
 import { chromium } from 'playwright-core'
 import { createCanvas } from '@napi-rs/canvas'
 const root = path.resolve(process.argv[2] || 'dist/windows')
 const notices = ['LICENSE', 'NOTICE', 'IKI-LICENSE.txt']
+const linux = fs.existsSync(path.join(root, 'start-kanadeus.sh'))
+const launcher = linux ? 'start-kanadeus.sh' : 'Start Kanadeus.cmd'
 assert.deepEqual(
   fs
     .readdirSync(root)
     .filter((s) => s !== 'library')
     .sort(),
-  [...notices, 'ARTWORK.md', 'START HERE.txt', 'Start Kanadeus.cmd', 'Studio.html', 'start.mjs'].sort()
+  [...notices, 'ARTWORK.md', 'START HERE.txt', launcher, 'Studio.html', 'start.mjs'].sort()
 )
 // Review the delivery itself. This works against a fresh extraction as well
 // as the output directory and needs no source or media from a client order.
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8')
 const pageSource = read('Studio.html')
 const url = (name) => pathToFileURL(path.join(root, name)).href
+for (const other of ['Start Kanadeus.cmd', 'start-kanadeus.sh'])
+  assert.equal(pageSource.includes(other), other === launcher, 'The studio must name the launcher in this package')
 const { serve, agentTools: libraryKit } = await import(url('start.mjs'))
 const resource = pageSource.match(/<script id="resources" type="application\/json">([^<]+)<\/script>/)
 assert.ok(resource, 'Missing offline resources')
@@ -78,7 +83,7 @@ console.log('PASS · public package, lesson media and matching commission tools'
 const library = fs.mkdtempSync(path.join(path.dirname(root), 'beta-qa-'))
 console.log(library)
 await checkStorage(library)
-if (process.platform === 'win32') {
+if (process.platform === 'win32' && !linux) {
   const cmd = spawnSync(
     'cmd.exe',
     ['/d', '/c', 'Start Kanadeus.cmd'].map((s, i) => (i === 2 ? '"' + s + '"' : s)),
@@ -94,6 +99,21 @@ if (process.platform === 'win32') {
   )
   assert.equal(cmd.status, 1, cmd.stderr)
   assert.match(cmd.stdout, /Install Node.js 24/)
+}
+// Put a stand-in first on the PATH, such as an older Node.js or a browser.
+const runLauncher = (command, body, env = {}) => {
+  const bin = fs.mkdtempSync(path.join(library, 'bin-'))
+  fs.writeFileSync(path.join(bin, command), '#!/bin/sh\n' + body + '\n', { mode: 0o755 })
+  return promisify(execFile)(path.join(root, launcher), {
+    env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', ...env, PATH: bin + ':' + process.env.PATH },
+    timeout: 7000,
+  })
+}
+if (process.platform === 'linux' && linux) {
+  const older = `[ "$1" = -e ] || exit 0
+exec "$NODE" -e "Object.defineProperty(process, 'versions', { value: { node: '22.0.0' } }); $2"`
+  await assert.rejects(runLauncher('node', older, { NODE: process.execPath }), e =>
+    e.code === 1 && /Install Node.js 24/.test(e.stdout))
 }
 const channel = process.argv[3] || 'chrome'
 assert.ok(['chrome', 'msedge'].includes(channel), 'Choose chrome or msedge')
@@ -364,7 +384,7 @@ async function visit(p, compact) {
   assert.equal(await p.innerText('#lessonTitle'), 'Your turn')
   assert.match(await p.innerText('#lesson .spoken'), /first commission.*Artist self-review.*drawing and moving rig/)
   assert.match(await p.innerText('#lesson .spoken'), compact ? /Copy request/ : /Copy agent request/)
-  assert.match(await p.innerText('#lesson .coaching'), compact ? /PC library/ : /ZIP[\s\S]*Start Kanadeus.cmd/)
+  assert.match(await p.innerText('#lesson .coaching'), compact ? /PC library/ : /ZIP[\s\S]*(Start Kanadeus.cmd|start-kanadeus.sh)/)
   await shot('your-turn')
   await p.click('#lesson .setupAgent')
   await p.waitForSelector('#lesson', { state: 'hidden' })
@@ -748,6 +768,23 @@ try {
     env: { ...process.env, KANADEUS_NO_OPEN: '1', KANADEUS_HOME: home, KANADEUS_PORT: String(port) },
     windowsHide: true, timeout: 7000,
   })
+  if (process.platform === 'linux' && linux) {
+    const opened = path.join(library, 'opened.txt')
+    await runLauncher('xdg-open', 'echo "$1" > "$OPENED"', {
+      OPENED: opened, KANADEUS_NO_OPEN: '', KANADEUS_HOME: path.join(library, 'orders'), KANADEUS_PORT: String(server.address().port),
+    })
+    for (let i = 0; i < 40 && !fs.existsSync(opened); i++) await delay(50)
+    assert.equal(fs.readFileSync(opened, 'utf8').trim(), local.url)
+  }
+  // npm start has to open the same installation as the launcher beside it.
+  const source = path.resolve(import.meta.dirname, '..')
+  if (root === path.join(source, 'dist', process.platform === 'linux' ? 'linux' : 'windows')) {
+    const { stdout } = await promisify(execFile)(process.execPath, [path.join(source, 'scripts/start.mjs')], {
+      env: { ...process.env, KANADEUS_NO_OPEN: '1', KANADEUS_HOME: path.join(library, 'orders'), KANADEUS_PORT: String(server.address().port) },
+      windowsHide: true, timeout: 7000,
+    })
+    assert.match(stdout, /already running/)
+  }
   const second = await reopen(path.join(library, 'orders'))
   assert.match(second.stdout, /already running/)
   assert.ok(second.stdout.includes(local.url))

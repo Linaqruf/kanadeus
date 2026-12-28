@@ -14,6 +14,8 @@ Run these commands in the repository root. One lockfile supplies the studio and 
 
 The build writes the Windows ZIP and its SHA-256 checksum to `dist/`. Open `dist/windows/Studio.html` for the ZIP workflow. For the PC library, run `npm start`. To run the tests in Edge, use `npm test -- dist/windows msedge`. For another Chromium browser, set `KANADEUS_BROWSER` to its executable path and run `npm test`.
 
+The same build writes the Linux ZIP and its checksum. On Linux, `npm start` and `./dist/linux/start-kanadeus.sh` open the same PC library in `dist/linux/library`. Run `npm test -- dist/linux` to test that package.
+
 ## Where to make changes
 
 | Path | Responsibility |
@@ -34,7 +36,9 @@ The build writes the Windows ZIP and its SHA-256 checksum to `dist/`. Open `dist
 | [kit/files.json](../kit/files.json) | Explicit list of files shared with each commission |
 | [commission.svg](commission.svg) | Shows what the client and agent exchange. The build embeds the README diagram in the offline setup guide. |
 | [local/worker](../local/worker/) | The ticket runner added to PC orders |
-| [scripts/build.mjs](../scripts/build.mjs) | Bundles the studio and the server, then packages the Windows files and notices |
+| [scripts/build.mjs](../scripts/build.mjs) | Bundles the studio and the server, then packages the Windows and Linux files and notices |
+| [scripts/start.mjs](../scripts/start.mjs) | Starts the package built for this system for `npm start` |
+| [windows](../windows/) and [linux](../linux/) | The launcher and START HERE.txt for each system. Keep the guide sections from YOUR FIRST COMMISSION to TROUBLESHOOTING identical. |
 | [tests/beta.mjs](../tests/beta.mjs) | Runs both workspaces against synthetic inputs in a temporary test library |
 
 The build removes the `.in` suffix from the two agent instruction templates when preparing a work folder. Keep the opening of [kit/README.md](../kit/README.md) in sync with [kit/START.md](../kit/START.md). The PC library substitutes [its own setup steps](../kit/LOCAL.md) there.
@@ -55,14 +59,14 @@ The library checks the project version before replacing the saved state. On deli
 
 ## Check a release
 
-Keep [LICENSE](../LICENSE), [NOTICE](../NOTICE), [Iki's license](../IKI-LICENSE.txt) and the [Kanade media terms](../ARTWORK.md) with the Windows download. Both commission workflows copy the software notices into the work folder. Each standalone HTML player carries the software notices in its source. Kanade's lesson stays in the studio.
+Keep [LICENSE](../LICENSE), [NOTICE](../NOTICE), [Iki's license](../IKI-LICENSE.txt) and the [Kanade media terms](../ARTWORK.md) with each download. Both commission workflows copy the software notices into the work folder. Each standalone HTML player carries the software notices in its source. Kanade's lesson stays in the studio.
 
 1. Run the build on a fresh checkout. Compare the archive with a second build using the same lockfile.
-2. Extract the ZIP into an empty folder. Use a writable Windows path with spaces. Run `npm test -- "path to extracted folder"` and `npm test -- "path to extracted folder" msedge`.
+2. Extract each ZIP into an empty folder on its own system. Use a writable path with spaces. Run `npm test -- "path to extracted folder"` and `npm test -- "path to extracted folder" msedge`.
 3. Try the launcher. Check that Kanade's lesson plays, a request can be copied and an earlier review opens with both its original notes and its takes. Stop the local server with Ctrl+C.
-4. Attach only the Windows ZIP and its matching SHA-256 file to the GitHub release. The generated folder can contain test libraries or personal work.
+4. Attach only the ZIPs and their matching SHA-256 files to the GitHub release. The generated folder can contain test libraries or personal work.
 
-Use PowerShell to check a downloaded ZIP.
+Use PowerShell to check a downloaded ZIP. On Linux, run `sha256sum -c Kanadeus-v0.1-beta-Linux.zip.sha256` beside it.
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\Kanadeus-v0.1-beta-Windows.zip
