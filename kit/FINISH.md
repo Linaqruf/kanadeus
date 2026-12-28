@@ -260,9 +260,10 @@ One rig can wear several outfits. Pose, controls and springs stay the same, only
 3. Join them with `npm run outfit -- take-01 take-02 take-both Sweater`. Repeat it with `take-both` as the first take to add a third outfit.
 
 - Paint each outfit complete, with the skin it leaves bare. The clothes of the other outfit are hidden, so a wide sweater or skirt keeps its own silhouette and nothing below has to fit into it.
-- Paint the hand with its sleeve. Continue the leg behind the skirt. Where the torso covers the inner side of an arm, paint that side to its full width with its own outline and keep the arm behind the body. Check each shoulder enlarged at 20° and 32° before joining.
+- Paint the hand with its sleeve. Continue the leg behind the skirt. Keep the outline of a leg or shoe in its own layer, because in `body` it moves with the hips and leaves the leg. Where the torso covers the inner side of an arm, paint that side to its full width with its own outline and keep the arm behind the body. Check each shoulder enlarged at 20° and 32° before joining.
 - Shade each arm along its inner side, from the armpit to the wrist. A shadow cast by the chest breaks off at shoulder and elbow once the arm rises.
 - Let both outlines run straight past the elbow. An outline that widens there turns into a corner on the bend.
 - Head and hair come from the first take. A hairstyle that belongs to an outfit is not switched.
+- Hips and torso also come from the first take, so the clothes stay with the neck. A long skirt leaves less room for a weight shift. Both outfits then use the smaller step.
 - The take page shows an **Outfit** choice. It holds in the idle, in the scene and after a reset. The studio shows the first outfit.
 - Review each outfit on its own before joining. Then compare both in the same poses, above all collar, cuffs and hips with raised arms.

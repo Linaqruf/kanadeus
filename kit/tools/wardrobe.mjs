@@ -23,15 +23,32 @@ export function dress(base, other, label) {
   const next = structuredClone(base)
   const clothes = structuredClone(other.parts.filter((p) => worn.test(p.id))),
     ids = new Set(clothes.map((p) => p.id))
-  // Bring the joints the clothes hang from. They listen to the same controls.
-  const joints = new Map(other.deformers.map((d) => [d.id, d])),
-    needed = new Set()
-  for (const p of clothes) for (let id = p.deformer; id && !needed.has(id); id = joints.get(id).parent) needed.add(id)
+  // Head and hair stay on the hips and torso of the first take. Hang the clothes there too, or the neck drifts off
+  // the collar in a turn or a weight shift. Only joints below the torso, such as the arms, come along.
+  const chain = (rig, id) => {
+    const joints = new Map(rig.deformers.map((d) => [d.id, d])),
+      ids = []
+    for (; id; id = joints.get(id).parent) ids.push(id)
+    return ids
+  }
+  const shared = new Set(chain(base, base.parts.find((p) => p.id === 'body').deformer)),
+    needed = new Set(clothes.flatMap((p) => chain(other, p.deformer)).filter((id) => !shared.has(id)))
   for (const d of structuredClone(other.deformers.filter((d) => needed.has(d.id)))) {
     d.id = name(d.id)
-    if (d.parent) d.parent = name(d.parent)
+    if (needed.has(d.parent)) d.parent = name(d.parent)
     next.deformers.push(d)
   }
+  // A long skirt hides most of the legs, so its rig shifts the weight less. Both outfits take the smaller step.
+  const steps = (rig) => rig.deformers.flatMap((d) => d.bindings ?? []).filter((b) => b.parameter === 'ParamStance'),
+    step = Math.min(...[...steps(base), ...steps(other)].map((b) => b.to))
+  const settle = (rig, parts) => {
+    const scale = step / steps(rig)[0]?.to
+    for (const w of parts.flatMap((p) => p.warps ?? []))
+      if (w.parameter === 'ParamStance') for (const k of w.keyforms) k.offsets = k.offsets.map((v) => v * scale)
+  }
+  settle(base, next.parts)
+  settle(other, clothes)
+  for (const b of steps(next)) (b.from = -step), (b.to = step)
   const shift = next.textures.length
   next.textures.push(...structuredClone(other.textures))
   const fade = (p, from, to) => (p.bindings = [...(p.bindings ?? []), { parameter, channel: 'opacity', from, to }])
@@ -41,7 +58,7 @@ export function dress(base, other, label) {
     const rename = (id) => (ids.has(id) ? name(id) : id)
     p.order = place.get(p.id) ?? p.order
     p.id = name(p.id)
-    if (p.deformer) p.deformer = name(p.deformer)
+    if (needed.has(p.deformer)) p.deformer = name(p.deformer)
     if (p.texture) p.texture.index += shift
     if (p.clip) p.clip.masks = p.clip.masks.map(rename)
     if (p.occlusion) p.occlusion.by = p.occlusion.by.map(rename)

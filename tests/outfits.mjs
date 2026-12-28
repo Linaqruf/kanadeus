@@ -12,12 +12,13 @@ const violet = [130, 40, 170],
 const color = (c) => `'rgb(${c})'`
 // The dress is wider than the body below it. Its wide sleeves bend at their own elbows and end above the hands.
 const clothes = {
-  shirt: { body: [[violet, 90, 215, 120, 160]], sleeve: [] },
-  dress: { body: [[green, 90, 215, 120, 60], [green, 70, 275, 160, 100]], sleeve: [[green, -6, 220, 36, 100]] },
+  shirt: { body: [[violet, 90, 215, 120, 160]], sleeve: [], leg: 350 },
+  // It also hides most of the legs, so on its own it would shift the weight less.
+  dress: { body: [[green, 90, 215, 120, 60], [green, 70, 275, 160, 180]], sleeve: [[green, -6, 220, 36, 100]], leg: 440 },
 }
-const art = ({ body, sleeve }) => `
+const art = ({ body, sleeve, leg }) => `
 const layer = (createCanvas, boxes) => {
-  const canvas = createCanvas(300, 380), g = canvas.getContext('2d')
+  const canvas = createCanvas(300, 560), g = canvas.getContext('2d')
   for (const [color, ...box] of boxes) { g.fillStyle = color; g.fillRect(...box) }
   return canvas
 }
@@ -25,6 +26,8 @@ const skin = '#fcd4bc'
 const arm = (x) => [[skin, x, 220, 24, 140], ${sleeve.map(([c, shift, ...box]) => `[${color(c)}, x + ${shift}, ${box}]`)}]
 export const paint = (createCanvas) => ({
   'body.png': layer(createCanvas, [${body.map(([c, ...box]) => `[${color(c)}, ${box}]`)}]),
+  'leg_R.png': layer(createCanvas, [[skin, 105, ${leg}, 36, ${550 - leg}]]),
+  'leg_L.png': layer(createCanvas, [[skin, 159, ${leg}, 36, ${550 - leg}]]),
   'arm_R.png': layer(createCanvas, arm(60)),
   'arm_L.png': layer(createCanvas, arm(216)),
   'face.png': layer(createCanvas, [[skin, 80, 50, 140, 160]]),
@@ -51,6 +54,19 @@ export async function checkOutfits(browser, kit, folder) {
   const info = JSON.parse(fs.readFileSync(path.join(cwd, 'both/inspection.json'), 'utf8'))
   assert.ok(info.layers.some((l) => l.role === 'face') && info.parameters.includes('ParamSwap_Outfit_Dress'), 'Keep the crops for the review')
   assert.match(run('tools/wardrobe.mjs', 'both', 'dress', 'again', 'dress').stderr, /already has/)
+  // One torso carries the head and both outfits, and every leg starts at the same hips. The order must not matter.
+  assert.equal(run('tools/wardrobe.mjs', 'dress', 'shirt', 'reverse', 'Shirt').status, 0)
+  for (const [take, label] of [['both', '__dress'], ['reverse', '__shirt']]) {
+    const rig = JSON.parse(fs.readFileSync(path.join(cwd, take, 'character.iki'), 'utf8')),
+      part = (id) => rig.parts.find((p) => p.id === id),
+      hips = rig.deformers.flatMap((d) => d.bindings ?? []).filter((b) => b.parameter === 'ParamStance')
+    assert.equal(part('body' + label).deformer, part('body').deformer, 'Both outfits must turn with the same torso')
+    assert.equal(hips.length, 1)
+    for (const id of ['leg_R', 'leg_L', 'leg_R' + label, 'leg_L' + label]) {
+      const top = Math.max(...part(id).warps[0].keyforms.at(-1).offsets) * part(id).width
+      assert.ok(Math.abs(top - hips[0].to) < 0.01, `${id} moves ${top.toFixed(1)} px and the hips ${hips[0].to.toFixed(1)} px`)
+    }
+  }
 
   const p = await browser.newPage({ viewport: { width: 1200, height: 900 }, acceptDownloads: true })
   const show = async (name) => {
@@ -75,6 +91,14 @@ export async function checkOutfits(browser, kit, folder) {
       g = createCanvas(image.width, image.height).getContext('2d')
     g.drawImage(image, 0, 0)
     return g.getImageData(0, 0, image.width, image.height).data
+  }
+  // Where a color sits from left to right. The picture is as wide as the stage.
+  const middle = (a, c, width) => {
+    let n = 0,
+      sum = 0
+    for (let i = 0; i < a.length; i += 4) if (near(a, i, c)) n++, (sum += (i / 4) % width)
+    assert.ok(n, 'The color must be visible')
+    return sum / n
   }
   const near = (a, i, c) => a[i + 3] > 200 && c.every((v, k) => Math.abs(a[i + k] - v) < 12)
   const count = (a, c) => {
@@ -101,6 +125,18 @@ export async function checkOutfits(browser, kit, folder) {
   const worn = await look()
   assert.equal(changed(dress, worn), 0, 'The second outfit must keep its own silhouette in the same pose')
   assert.ok(count(worn, green) > 1000 && !count(worn, violet), 'Nothing of the first outfit may show')
+
+  // Head and clothes shift the weight together.
+  const width = await p.evaluate(() => document.querySelector('#view').width),
+    stance = p.getByRole('slider', { name: 'Stance' }),
+    eyes = [34, 68, 102]
+  await stance.fill('1')
+  const shifted = await look(),
+    head = middle(shifted, eyes, width) - middle(worn, eyes, width),
+    dressed = middle(shifted, green, width) - middle(worn, green, width)
+  assert.ok(head > 1, 'The weight must shift')
+  assert.ok(Math.abs(head - dressed) < 0.5, `The head moves ${head.toFixed(1)} px and the clothes ${dressed.toFixed(1)} px`)
+  await stance.fill('0')
 
   // The clothes stay on in the scene and after a reset.
   await p.getByRole('button', { name: 'Play scene' }).click()
