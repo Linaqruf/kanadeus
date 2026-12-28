@@ -39,16 +39,44 @@ export async function checkCutoutArms(kit, folder) {
     for (const [, , ...box] of cut) g.clearRect(...box)
     fs.writeFileSync(path.join(cwd, file), canvas.toBuffer('image/png'))
   }
-  paint('reference.png', stack)
-  for (const layer of stack) paint('parts/' + layer[0] + '.png', [layer], layer[0] === 'face' ? features : [])
-  const layers = stack.map(([id]) => ({ id, visible: id + '.png' }))
-  fs.writeFileSync(path.join(cwd, 'parts/manifest.json'), JSON.stringify({ width: 300, height: 380, layers }))
+  const build = async (name, layers) => {
+    fs.mkdirSync(path.join(cwd, name))
+    // The front layer owns a shared sample. What it covers is hidden paint.
+    paint('reference.png', layers)
+    const manifest = layers.map((layer, i) => {
+      const [id] = layer,
+        above = layers.slice(i + 1)
+      paint(name + '/' + id + '.png', [layer], above)
+      const entry = { id, visible: id + '.png' }
+      if (id.startsWith('arm') && above.some(([other]) => other === 'body')) {
+        paint(name + '/' + id + '-hidden.png', [[id, layer[1], layer[2] + (id === 'arm_R' ? 30 : 0), layer[3], layer[4] - 30, layer[5]]])
+        entry.hidden = id + '-hidden.png'
+      }
+      return entry
+    })
+    fs.writeFileSync(path.join(cwd, name, 'manifest.json'), JSON.stringify({ width: 300, height: 380, layers: manifest }))
+    await run(process.execPath, ['tools/rig.mjs', '--cutout', name, 'take-' + name], { cwd })
+    const { parts } = JSON.parse(fs.readFileSync(path.join(cwd, 'take-' + name, 'character.iki'), 'utf8'))
+    return parts.sort((a, b) => a.order - b.order)
+  }
   fs.writeFileSync(path.join(cwd, 'commission.json'), JSON.stringify({ artwork: 'cutout' }))
-
-  await run(process.execPath, ['tools/rig.mjs', '--cutout', 'parts', 'take'], { cwd })
-  const { parts } = JSON.parse(fs.readFileSync(path.join(cwd, 'take/character.iki'), 'utf8'))
-  const ids = parts.sort((a, b) => a.order - b.order).map((p) => p.id)
   const arm = (side) => ['elbow_' + side, 'forearm_' + side, 'arm_' + side]
-  assert.deepEqual(ids.slice(0, 8), ['body', ...arm('R'), ...arm('L'), 'face'], 'Keep both arms between body and face')
-  console.log('PASS · arms with original pixels bend at the elbow and keep their place in the stack')
+  const order = ['body', ...arm('R'), ...arm('L'), 'face']
+
+  const front = await build('front', stack)
+  assert.deepEqual(front.slice(0, 8).map((p) => p.id), order, 'Keep both arms between body and face')
+  assert.ok(!front.some((p) => p.occlusion), 'Arms in front of the body need no cover')
+
+  // The usual drawing: the torso covers the inner side of both arms.
+  const [body, armR, armL, ...rest] = stack
+  const wide = ([id, color, x, y, w, h], from) => [id, color, x + from, y, w + 30, h]
+  const back = await build('back', [wide(armR, 0), wide(armL, -30), body, ...rest])
+  assert.deepEqual(back.slice(0, 8).map((p) => p.id), order)
+  for (const p of back.slice(1, 7)) {
+    const { by, parameter, stops } = p.occlusion
+    assert.deepEqual([by, parameter], [['body'], 'ParamElbow' + p.id.at(-1)])
+    assert.equal(stops[0].amount, 1, 'At rest the body covers ' + p.id)
+    assert.equal(stops.at(-1).amount, p.id.startsWith('arm') ? 1 : 0, 'Only the bent forearm comes to the front')
+  }
+  console.log('PASS · arms with original pixels bend at the elbow, behind or in front of the body')
 }

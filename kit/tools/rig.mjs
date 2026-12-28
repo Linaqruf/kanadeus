@@ -92,7 +92,22 @@ if (
       stack.get(p.id.replace(/^lash_(closed|smile)_/, 'lash_').replace(/^(elbow|forearm)_(?=[LR]$)/, 'arm_'))
     if (model.parts.some((p) => z(p) === undefined))
       throw Error('Cannot resolve cutout order for generated rig parts.')
-    model.parts.sort((a, b) => z(a) - z(b)).forEach((p, i) => (p.order = i))
+    // Arms listed below the body stay hidden behind it. A forearm comes to the front as soon as
+    // its elbow bends, while the two hardly overlap.
+    const torso = model.parts.filter((p) => p.mesh && /^(body|(leg|shoe)_[LR])$|_body__/.test(p.id)),
+      front = Math.max(...torso.map(z)),
+      behind = new Set()
+    for (const p of model.parts) {
+      const [, joint, side] = p.id.match(/^(elbow|forearm|arm)_([LR])$/) ?? []
+      const by = joint ? torso.filter((q) => z(q) > z(p)).map((q) => q.id) : []
+      if (!by.length) continue
+      behind.add(p)
+      const stops = [{ value: 0, amount: 1 }]
+      if (joint !== 'arm') stops.push({ value: 4, amount: 0 })
+      p.occlusion = { by, parameter: 'ParamElbow' + side, stops }
+    }
+    const depth = (p) => (behind.has(p) ? front + z(p) / 1000 : z(p))
+    model.parts.sort((a, b) => depth(a) - depth(b)).forEach((p, i) => (p.order = i))
     const { layers, ...proof } = checkedStack.report
     report.cutout = { ...proof, layers: layers.length }
   }
