@@ -12,7 +12,7 @@ npm test
 
 Run these commands in the repository root. One lockfile supplies the studio and the work folders it generates. The lesson media is included for offline playback. No account, character rig or generation service is needed to build or test the studio.
 
-The build writes the Windows ZIP and its SHA-256 checksum to `dist/`. Open `dist/windows/Studio.html` for the ZIP workflow. For the PC library, run `npm start`. To run the tests in Edge, use `npm test -- dist/windows msedge`.
+The build writes the Windows ZIP and its SHA-256 checksum to `dist/`. Open `dist/windows/Studio.html` for the ZIP workflow. For the PC library, run `npm start`. To run the tests in Edge, use `npm test -- dist/windows msedge`. For another Chromium browser, set `KANADEUS_BROWSER` to its executable path and run `npm test`.
 
 ## Where to make changes
 
