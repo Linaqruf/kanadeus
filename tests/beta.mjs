@@ -11,6 +11,7 @@ import { configuredPort } from '../local/server.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
 import { chromium } from 'playwright-core'
 import { createCanvas } from '@napi-rs/canvas'
+import { checkCutoutArms } from './arms.mjs'
 const root = path.resolve(process.argv[2] || (process.platform === 'linux' ? 'dist/linux' : 'dist/windows'))
 const notices = ['LICENSE', 'NOTICE', 'IKI-LICENSE.txt']
 const linux = fs.existsSync(path.join(root, 'start-kanadeus.sh'))
@@ -919,6 +920,7 @@ try {
   console.log('PASS · repeat launch returns to the same installation and refuses a different library')
   const mobile = await open(local.url, 375, 812)
   await visit(mobile, true)
+  await checkCutoutArms(offline, library)
   await mobile.close()
   const client = await open(local.url, 1366, 768)
   await client.waitForSelector('#modal[open] .shelf')

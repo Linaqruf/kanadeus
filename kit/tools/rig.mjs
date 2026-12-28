@@ -87,7 +87,9 @@ if (
   const model = JSON.parse(base)
   if (keep) {
     const stack = new Map(checkedStack.report.layers.map(({ role }, i) => [role, i]))
-    const z = (p) => stack.get(p.id.replace(/^lash_(closed|smile)_/, 'lash_'))
+    // The rig splits a painted arm into an elbow cap, a forearm and an upper arm.
+    const z = (p) =>
+      stack.get(p.id.replace(/^lash_(closed|smile)_/, 'lash_').replace(/^(elbow|forearm)_(?=[LR]$)/, 'arm_'))
     if (model.parts.some((p) => z(p) === undefined))
       throw Error('Cannot resolve cutout order for generated rig parts.')
     model.parts.sort((a, b) => z(a) - z(b)).forEach((p, i) => (p.order = i))
