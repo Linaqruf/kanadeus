@@ -142,7 +142,7 @@ To use your own file in the last command, write a local module that exports `pai
 
 
 
-Each build writes index.html, an .iki model with an embedded PNG, atlas.png and inspection.json. Drawing runs also export the registered layers. Existing takes are protected. To rebuild **only** a take's HTML player after editing the viewer, use `npm run build -- take-01`.
+Each build writes index.html, an .iki model with an embedded PNG, atlas.png and inspection.json. Drawing runs also export the registered layers. If the build names **loose paint** in a layer, look at the given spot. Such a trace hides in the stack at rest, floats beside the figure on a turn and enlarges the box the rig measures. Erase it unless it belongs to the drawing. Existing takes are protected. To rebuild **only** a take's HTML player after editing the viewer, use `npm run build -- take-01`.
 
 ## Sharing your work
 

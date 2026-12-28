@@ -411,6 +411,72 @@ function standing(raw, details, { width, height }) {
 }
 
 // Keep only measured crops in memory while reading registered PNGs.
+// Paint that a brush or a mask left behind. At rest the stack hides it. On a turn it floats beside the
+// figure, and it enlarges the box from which the rig takes its measures. Returns null for a clean layer.
+export function loosePaint(pixels, width, { x, y, w, h }) {
+  const label = new Int32Array(w * h),
+    parent = [0]
+  const root = (i) => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]]
+    return i
+  }
+  for (let row = 0; row < h; row++)
+    for (let col = 0; col < w; col++) {
+      // The same limit as the measured box. Diagonal samples belong together.
+      if (pixels[((y + row) * width + x + col) * 4 + 3] < 8) continue
+      const i = row * w + col
+      let own = 0
+      const near = [
+        col ? label[i - 1] : 0,
+        row && col ? label[i - w - 1] : 0,
+        row ? label[i - w] : 0,
+        row && col < w - 1 ? label[i - w + 1] : 0,
+      ]
+      for (const other of near) {
+        if (!other) continue
+        if (own) parent[Math.max(root(own), root(other))] = Math.min(root(own), root(other))
+        else own = other
+      }
+      if (!own) parent.push((own = parent.length))
+      label[i] = own
+    }
+  const pieces = new Map()
+  for (let i = 0; i < label.length; i++) {
+    if (!label[i]) continue
+    const id = root(label[i]),
+      col = i % w,
+      row = Math.floor(i / w)
+    const p = pieces.get(id) ?? { size: 0, x0: col, y0: row, x1: col, y1: row }
+    p.size++
+    p.x0 = Math.min(p.x0, col)
+    p.x1 = Math.max(p.x1, col)
+    p.y1 = row
+    pieces.set(id, p)
+  }
+  const all = [...pieces.values()].sort((a, b) => b.size - a.size)
+  const largest = all[0]?.size ?? 0
+  // Freckles and other sets of similar marks stay. Only a trace beside a much larger shape counts.
+  const loose = all.filter((p) => p.size * 50 < largest && p.size < Math.max(12, largest * 0.002))
+  if (!loose.length) return null
+  const kept = all.filter((p) => !loose.includes(p))
+  const area = (set) =>
+    (Math.max(...set.map((p) => p.x1)) - Math.min(...set.map((p) => p.x0)) + 1) *
+    (Math.max(...set.map((p) => p.y1)) - Math.min(...set.map((p) => p.y0)) + 1)
+  return {
+    pieces: loose.length,
+    pixels: loose.reduce((sum, p) => sum + p.size, 0),
+    at: loose.slice(0, 5).map((p) => [x + p.x0, y + p.y0]),
+    boxGrowth: Math.round((area(all) / area(kept) - 1) * 100),
+  }
+}
+export const traceNote = ({ role, pieces, pixels, at, boxGrowth }) =>
+  'Loose paint in ' +
+  role +
+  (pieces === 1 ? ': 1 piece, ' : ': ' + pieces + ' pieces, ') +
+  pixels +
+  ' px near ' +
+  at.map((p) => p.join(',')).join(' and ') +
+  (boxGrowth ? '. It makes the layer box ' + boxGrowth + ' % larger.' : '.')
 export function layerReader(names, makeCanvas, options = {}) {
   if (!names.length) throw Error('Select the registered PNGs together.')
   checkBudget(names.length, 'painted layers')
@@ -446,7 +512,8 @@ export function layerReader(names, makeCanvas, options = {}) {
   })
   const roles = parseLayerRoles(standard)
   const pending = new Map([...roles, ...details, ...alternates].map((layer) => [layer.fileName, layer]))
-  const crops = new Map()
+  const crops = new Map(),
+    loose = []
   let measure,
     extras,
     width,
@@ -489,6 +556,8 @@ export function layerReader(names, makeCanvas, options = {}) {
       : measure.add({ role, fileName, rgba: pixels })
     if (!measured) throw Error(fileName + ' has no usable paint.')
     if (anchor) layer.bbox = measured.bbox
+    const traces = loosePaint(pixels, width, measured.bbox)
+    if (traces) loose.push({ role, ...traces })
     const { x, y, w, h } = measured.bbox
     area += (w + 3) * (h + 3)
     if (area > side * side)
@@ -517,7 +586,15 @@ export function layerReader(names, makeCanvas, options = {}) {
       img.getContext('2d').drawImage(ink.img, ink.x - open.x, ink.y - open.y)
       crops.set(role, { ...open, img })
     }
-    return exportModel(measure, details, crops, width, height, makeCanvas, options)
+    try {
+      const result = exportModel(measure, details, crops, width, height, makeCanvas, options)
+      if (loose.length) result.report.loosePaint = loose
+      return result
+    } catch (error) {
+      // A trace can move a pivot so far that the rig fails with a message about proportions.
+      if (!loose.length) throw error
+      throw Error([error.message, 'Check this first:', ...loose.map(traceNote)].join('\n'), { cause: error })
+    }
   }
   return { add, finish }
 }
