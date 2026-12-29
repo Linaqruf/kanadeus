@@ -72,6 +72,8 @@ function controls(model, player, hold, onPose) {
   }
 }
 
+const EASE_MS = 420
+
 export function rigPreview(onIdleChange, onPose) {
   const panel = $('rigLab'), gaze = $('followGaze')
   const gestures = $('gesture'), expressions = $('expression')
@@ -87,6 +89,13 @@ export function rigPreview(onIdleChange, onPose) {
     if (!document.hidden && !$('modal').open) {
       time += previous ? Math.min(now - previous, 80) : 0
       motion.update(time)
+      // The idle moves the head around the upright pose. A rig drawn with a tilted head eases over from it.
+      if (time < EASE_MS)
+        for (const p of model.parameters)
+          if (/^ParamAngle[XYZ]$/.test(p.id) && p.default) {
+            const u = time / EASE_MS
+            player.setParameter(p.id, p.default + (player.getParameter(p.id) - p.default) * u * u * (3 - 2 * u))
+          }
       player.renderFrame()
       if (inspecting()) sync()
     }

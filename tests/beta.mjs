@@ -12,6 +12,7 @@ import { checkPace } from './pace.mjs'
 import { checkNotice } from './notice.mjs'
 import { checkReach } from './reach.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
+import { checkDrawnPose } from './drawn.mjs'
 import { checkCompare } from './compare.mjs'
 import { chromium } from 'playwright-core'
 import { checkNotes } from './notes.mjs'
@@ -110,6 +111,7 @@ if (process.platform === 'win32' && !linux) {
   assert.equal(cmd.status, 1, cmd.stderr)
   assert.match(cmd.stdout, /Install Node.js 24/)
 }
+await checkDrawnPose(offline, library)
 // Put a stand-in first on the PATH, such as an older Node.js or a browser.
 const runLauncher = (command, body, env = {}) => {
   const bin = fs.mkdtempSync(path.join(library, 'bin-'))

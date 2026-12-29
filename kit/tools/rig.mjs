@@ -9,6 +9,7 @@ import { createCanvas, Path2D, loadImage } from '@napi-rs/canvas'
 import { checkBudget, layerReader, pngSize, linkBends, joinLayers, shapePitch } from '../src/rig.js'
 import { assignmentArgs } from './settings.mjs'
 import { assessment } from '../src/commission.js'
+import { levelHead, drawnTilt, drawnLimit } from '../src/drawn.js'
 
 const { args, order } = assignmentArgs()
 if (!args[0] || args[0] === '--demo') throw Error('Supply registered layers, --draw or --cutout.')
@@ -77,6 +78,7 @@ const { data: base, report, atlas } = result
 let data = base
 if (
   keep ||
+  program?.drawnPose ||
   program?.calibrate ||
   program?.scene !== undefined ||
   program?.repertoire !== undefined ||
@@ -108,6 +110,13 @@ if (
   }
   if (program?.calibrate) report.calibration = await program.calibrate(model, report, order)
   if (program?.scene !== undefined) authorScene(model, program.scene)
+  // The drawn pose moves the zero of the head controls. Joins, the pitch curve (it needs the keys -30, 0, 30) and
+  // calibrate work with the old zero, and whatever calibrate adds moves along. A scene keys absolute values, so its
+  // place does not matter. The repertoire comes after, because an expression stores its target minus the default.
+  if (program?.drawnPose) {
+    levelHead(model, program.drawnPose)
+    report.drawnPose = program.drawnPose
+  }
   if (program?.repertoire !== undefined) authorRepertoire(model, program.repertoire)
   checkBudget(model.parts.length)
   data = JSON.stringify(model)
@@ -115,6 +124,15 @@ if (
   report.parts = checked.parts.length
   report.parameters = checked.parameters.map((p) => p.id)
 }
+// Only a hint. The head of the drawing is never straightened without the rigger's say.
+const tilt = program?.drawnPose ? null : drawnTilt(JSON.parse(data), report.layers)
+if (tilt && Math.abs(tilt.degrees) >= 4)
+  console.log(
+    `The drawn head slants about ${Math.round(tilt.degrees)}°. ` +
+      (Math.abs(tilt.value) <= drawnLimit
+        ? `To make zero an upright head, export drawnPose = { AngleZ: ${tilt.value} } from the rig module.`
+        : `That is more than drawnPose can level (${drawnLimit} steps of the tilt).`)
+  )
 report.commission = assessment(order, report.parts)
 console.log(
   'Commission',

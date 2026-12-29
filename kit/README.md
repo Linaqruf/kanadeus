@@ -106,9 +106,14 @@ export const joins = [
   {layer:'piece_face__01Return', driver:'hair_side_L', fromY:320, toY:520}
 ]
 export const pitch = {angle:10, down:0.54, up:0.46}
+export const drawnPose = {AngleX:-7, AngleZ:-20}
 ```
 
 The two pieces share a deformer. In registered canvas pixels the continuation keeps its own warp at `fromY` and smoothly picks up the driver's displacement by `toY`. Reverse the numbers for a join toward the top. The optional pitch curve gives the two intermediate poses a fraction of each existing 30° extreme, including side views. Use `calibrate` for individual planes after fitting. Check the ears, jaw and collar on 03-nod. Start with the standard fit if it already reads well.
+
+The optional `drawnPose` says how far the drawing already turns and tilts the head, in steps of `AngleX`, `AngleY` and `AngleZ`. Zero then means an upright head facing the viewer, and the three controls start at the drawn pose, so the resting picture stays the drawing. Without it the rig takes the drawn head for zero. A tilt to one side only straightens the head and the other side doubles the slant. Springs react as before. When the eyes of a drawing slant by 4° or more and `drawnPose` is missing, the build prints the measured value of `AngleZ` and changes nothing. Take that value as a start, estimate `AngleX` and `AngleY` by eye, rebuild and compare the resting picture with the drawing.
+
+Limits. Each value stays between -25 and 25 and inside its control, and the control has to start at 0. A part that fades with a head control is refused. The far end of the control goes on in a straight line. The near end reaches less, because the old extreme in the drawn direction is now the drawing itself. Joins, pitch and `calibrate` run first, so they work with the old zero and whatever `calibrate` adds moves along. `repertoire` runs after it and stores a face as the target minus the new start. Head values of a scene and of any pose set by a tool are absolute, so `AngleZ: 0` in a scene is the upright head. A pose without head values shows the drawing. The idle of the studio and of `index.html` eases from the drawing to the upright head and moves around it. Another player of the .iki starts its idle at the upright head too, without the ease.
 
 For a redraw with a performance worth keeping, refine a copy in a fresh directory. Pass registered PNGs for just the changed layers, a full registered folder, or a Kanadeus `.layers.json` stack. Use the approved take's matching inspection.json when available. For a sampling control on an older rig, substitute `--align` for the layer folder.
 
