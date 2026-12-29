@@ -80,6 +80,18 @@ Keep the supporting surface complete. Put each addition on its own registered ca
 | `detail_hair_front__30Clip.png` | Adds a pinned bend slider under Accessory movement. |
 | `swing_body__40Scarf.png` | Adds the slider and a spring driven by body turn. Other anchors use head turn. |
 
+A detail or swing hangs from its top edge. An ear, a raised tail, a tentacle or an extra arm grows from another side. Name that point in canvas pixels in a drawing or fitting module, and the bend holds it and increases toward the free end:
+
+```js
+export const roots = {
+  swing_hair_back__10EarL: [540, 235],
+  swing_body__20Tail: [600, 1000],
+  detail_body__30LowerArmL: { at: [580, 800], angle: 30, stiff: true }
+}
+```
+
+`angle` is the largest swing in degrees, 10 by default and at most 30. With `stiff` the piece turns around the point without bending. Continue the paint a little under its support. An animal seen from the front uses the same layer names. Paint its muzzle on `nose`, so that both move together on a turn. A profile with one visible eye can't be built, because both eye layers are required.
+
 Try moving a detail individually and with its support. Face details follow the local face triangles. Earrings beyond the contour follow its nearest edge, so check attachments at both turn extremes. Export scene(t) for client acting as described in FINISH.md. The standard exercise remains available in the review folder’s playback.html. Spring channels are solved from the rig even when scrubbing. Inspect live idle motion and the separate spring test when judging physics.
 
 ### When several layers should move together

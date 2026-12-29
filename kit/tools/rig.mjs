@@ -1,5 +1,6 @@
 import { authorScene, authorRepertoire } from '../src/dynamics.js'
 import { cutout, saveProof } from './cutout.mjs'
+import { rootBends } from '../src/roots.js'
 import { loadIkiModel } from '@ikijs/format'
 import { pack } from './bundle.mjs'
 import fs from 'node:fs'
@@ -81,6 +82,7 @@ if (
   program?.scene !== undefined ||
   program?.repertoire !== undefined ||
   program?.follow !== undefined ||
+  program?.roots !== undefined ||
   program?.joins ||
   program?.pitch
 ) {
@@ -93,6 +95,11 @@ if (
     model.parts.sort((a, b) => z(a) - z(b)).forEach((p, i) => (p.order = i))
     const { layers, ...proof } = checkedStack.report
     report.cutout = { ...proof, layers: layers.length }
+  }
+  // Followers copy the finished bend, so the roots come first.
+  if (program?.roots !== undefined) {
+    rootBends(model, program.roots)
+    report.roots = program.roots
   }
   if (program?.follow !== undefined) {
     linkBends(model, program.follow)
