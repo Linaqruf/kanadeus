@@ -23,7 +23,8 @@ export function rootBends(model, roots) {
       points.push([p.mesh.vertices[i] * p.width - x, p.mesh.vertices[i + 1] * p.height - y])
     const reach = Math.max(...points.map((v) => Math.hypot(...v)))
     // A positive value carries the free end to the right, whether the piece hangs or stands. The springs rely on it.
-    const side = y < 0 ? -1 : 1
+    // A piece that points sideways counts as hanging. Its root may lie a little above or below its middle.
+    const side = y < -Math.abs(x) / 2 ? -1 : 1
     bend.keyforms = [-1, 0, 1].map((value) => ({
       value,
       offsets: points.flatMap(([dx, dy]) => {

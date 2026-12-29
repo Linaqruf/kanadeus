@@ -120,6 +120,17 @@ export async function checkRoots(offline, library) {
     for (const w of p.warps ?? [])
       if (/Detail_/.test(w.parameter)) assert.ok(w.keyforms.find((k) => k.value === 0).offsets.every((v) => Math.abs(v) < 1e-12))
 
+  // A root a pixel higher or lower on a level piece must not turn its slider around.
+  const level = [334, 336].map((y) => {
+    const model = structuredClone(plain.rig),
+      tail = model.parts.find((p) => p.id === 'swing_body__20Tail')
+    Object.assign(tail, { width: tail.width * 3 })
+    const middle = height / 2 - tail.transform.y
+    rootBends(model, { swing_body__20Tail: [width / 2 + tail.transform.x - tail.width / 2 + 2, middle + y - 335] })
+    return tail.warps.find((w) => w.parameter === 'ParamDetail_20Tail').keyforms.at(-1).offsets.at(-1)
+  })
+  assert.ok(Math.abs(level[0]) > 0.02 && level[0] * level[1] > 0, 'A level piece keeps its direction: ' + level)
+
   const refuse = (value, message) => assert.throws(() => rootBends(structuredClone(plain.rig), value), message)
   refuse([], /map of layer IDs/)
   refuse({}, /map of layer IDs/)
