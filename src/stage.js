@@ -4,6 +4,7 @@ import { pacing } from './pace.js'
 import { poseAt, duration } from '../kit/src/acting.js'
 import { rehearse } from '../kit/src/dynamics.js'
 import { rigPreview } from './rig-preview.js'
+import { showNote } from './ui.js'
 const $ = (id) => document.getElementById(id)
 const el = $('live'),
   sheet = $('sheet'),
@@ -308,8 +309,10 @@ $('play').onclick = () => {
 }
 $('rest').onclick = reset
 $('scrub').oninput = (e) => {
+  // Stopping the idle motion resets the slider, so read it first.
+  const at = +e.target.value
   stop()
-  seek(+e.target.value)
+  seek(at)
 }
 export async function load(asset, { frame = null, reference = null } = {}) {
   const wasIdle = live.running()
@@ -431,7 +434,7 @@ export function events(place) {
       aim.hidden = true
       place({ ...position(), asset: current.id, x, y })
       $('note').focus()
-      $('note').scrollIntoView({ block: 'nearest' })
+      showNote()
       return
     }
     const [dx, dy] = dir,
