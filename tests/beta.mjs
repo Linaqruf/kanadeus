@@ -10,6 +10,7 @@ import { checkStorage } from './storage.mjs'
 import { configuredPort } from '../local/server.mjs'
 import { checkPace } from './pace.mjs'
 import { checkNotice } from './notice.mjs'
+import { checkReach } from './reach.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
 import { checkCompare } from './compare.mjs'
 import { chromium } from 'playwright-core'
@@ -1079,6 +1080,7 @@ try {
   await checkFork(client, readJSON)
   await checkVideo(await open(url('Studio.html'), 1366, 768), png)
   await checkConflict(local.url)
+  await checkReach(await open(url('Studio.html'), 1366, 768), png)
   await checkJourney(local.url, painting, layers)
   await checkNotice(await open(local.url, 1366, 768), png)
   assert.deepEqual(errors, [])

@@ -90,6 +90,7 @@
               ></canvas
               ><img id="curtain" alt="" hidden />
               <div id="aim" aria-hidden="true" hidden></div>
+              <div id="arrow" aria-hidden="true" hidden><svg><path /><path /></svg></div>
               <div id="pin" hidden>1</div>
             </div>
             <span id="takeLabel" hidden></span>
@@ -265,6 +266,10 @@
             <h2>Direction notes <span id="noteCount"></span></h2>
             <p class="keyboardHint">Arrows move the pin. Shift + arrows pan. Enter places it.</p>
             <p id="anchor" aria-live="polite"></p>
+            <div id="reach" class="row" hidden>
+              <button id="arrowTo" class="link" title="Point from the pin in the direction you want">Add arrow</button
+              ><button id="endAt" class="link" title="Let the note cover the scene up to the playhead">Set end time</button>
+            </div>
             <label class="visuallyHidden" for="note">Write a direction note</label>
             <textarea
               id="note"
