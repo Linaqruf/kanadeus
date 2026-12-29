@@ -5,6 +5,7 @@ import { $, tag } from './ui.js'
 
 const pretty = s => s.replace(/^Scene_|^Param(Detail_)?/, '').replaceAll('_', ' ')
   .replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase())
+const lockedHint = 'Idle motion is off while you compare two rigs.'
 const names = { AngleX: 'Turn', AngleY: 'Nod', AngleZ: 'Tilt', EyeBallX: 'Look across', EyeBallY: 'Look up' }
 function group(key) {
   if (/^Angle/.test(key)) return 'Head'
@@ -15,7 +16,7 @@ function group(key) {
   return 'Details'
 }
 
-function controls(model, player, hold) {
+function controls(model, player, hold, onPose) {
   const root = $('knobs')
   root.replaceChildren()
   const list = new Map(), rows = []
@@ -51,6 +52,7 @@ function controls(model, player, hold) {
       hold()
       player.setParameter(param.id, v)
       player.renderFrame()
+      onPose()
       sync()
     }
     row.append(title, input, out)
@@ -72,12 +74,12 @@ function controls(model, player, hold) {
 
 const EASE_MS = 420
 
-export function rigPreview(onIdleChange) {
+export function rigPreview(onIdleChange, onPose) {
   const panel = $('rigLab'), gaze = $('followGaze')
   const gestures = $('gesture'), expressions = $('expression')
   const inspecting = () => !panel.hidden
   let model, player, motion, frame, previous, sync, time, returnToDesk
-  let simulate = true
+  let simulate = true, locked = false
   const running = () => !!motion
   function defaults() {
     for (const p of model.parameters) player.setParameter(p.id, p.default)
@@ -108,7 +110,9 @@ export function rigPreview(onIdleChange) {
   function reflect() {
     $('idle').setAttribute('aria-pressed', String(running()))
     $('holdPose').textContent = running() ? 'Hold pose' : 'Play idle motion'
-    $('labHint').textContent = running()
+    $('labHint').textContent = locked
+      ? 'The sliders move both rigs. ' + lockedHint
+      : running()
       ? 'Moving a slider holds the pose. Play idle motion to resume.'
       : 'Pose held. Adjust more sliders or play idle motion to follow the cursor.'
     reflectGaze()
@@ -121,6 +125,7 @@ export function rigPreview(onIdleChange) {
     reflect()
   }
   function start() {
+    if (locked) return
     pause()
     defaults()
     previous = time = 0
@@ -129,6 +134,18 @@ export function rigPreview(onIdleChange) {
     frame = requestAnimationFrame(tick)
     reflect()
   }
+  // Idle motion is random and would move only one of two compared rigs.
+  const idleTitle = $('idle').title
+  function lock(on) {
+    locked = on
+    if (on) pause()
+    $('idle').disabled = $('holdPose').disabled = on
+    $('idle').title = on ? lockedHint : idleTitle
+    showPresets()
+    reflect()
+  }
+  // Gestures and faces play on top of the idle motion.
+  const showPresets = () => { $('presetRow').hidden = locked || (gestures.disabled && expressions.disabled) }
   function hold() {
     pause()
     gestures.value = expressions.value = ''
@@ -137,6 +154,7 @@ export function rigPreview(onIdleChange) {
     hold()
     defaults()
     player.renderFrame()
+    onPose()
     sync(true)
   }
   function open(restore) {
@@ -149,8 +167,8 @@ export function rigPreview(onIdleChange) {
     }
     options(gestures, 'Play a motion', Object.keys(model.motions || {}).filter(k => model.motions[k]?.length))
     options(expressions, 'Resting face', (model.expressions || []).map(item => item.id))
-    $('presetRow').hidden = gestures.disabled && expressions.disabled
-    sync = controls(model, player, hold)
+    showPresets()
+    sync = controls(model, player, hold, onPose)
     sync(true)
     panel.hidden = false
     $('rail').classList.add('inspecting')
@@ -215,6 +233,6 @@ export function rigPreview(onIdleChange) {
       simulate = physics
       reflectGaze()
     },
-    start, pause, running, open, inspecting, dismiss,
+    start, pause, lock, running, open, inspecting, dismiss,
   }
 }
