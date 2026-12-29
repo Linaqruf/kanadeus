@@ -2,6 +2,7 @@
 import { randomInt } from 'node:crypto'
 import { IkiMotion, ParameterStore } from '@ikijs/engine'
 import { extraScenes, rehearse, exercise, probes } from '../src/dynamics.js'
+import { sheetFaces } from '../src/blind.js'
 import { performanceReport } from './performance.mjs'
 
 function shuffle(items) {
@@ -72,13 +73,11 @@ export function probeMetrics(play, params, ids) {
 
 export function audition(model, config, poses, apply, outputs) {
   const driven = new Set(outputs.map((k) => 'Param' + k))
-  const expressions = model.expressions ?? []
-  const names = expressions.slice(0, 16).map((e) => e.id)
+  const expressions = sheetFaces(model)
+  const names = expressions.map((e) => e.id),
+    left = (model.expressions ?? []).slice(0, -16).map((e) => e.id)
   const flags = []
-  if (expressions.length > 16)
-    flags.push(
-      'Face sheet limited to the first 16 expressions. Check remaining expressions in the player.'
-    )
+  if (left.length) flags.push('The face sheet holds 16 expressions. Check these in the player: ' + left.join(', ') + '.')
   for (const [i, name] of names.entries()) {
     poses['faceTest' + i] = apply(holdFace(model, name, {}, driven))
     const e = expressions[i]

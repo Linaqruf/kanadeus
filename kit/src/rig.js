@@ -420,6 +420,7 @@ function standing(raw, details, { width, height }) {
 
 // Keep only measured crops in memory while reading registered PNGs.
 export function layerReader(names, makeCanvas, options = {}) {
+  if (options.rigPlan?.nod && !options.rigPlan.turn) throw Error('rigPlan.nod only works together with rigPlan.turn. Add turn or leave out nod.')
   if (!names.length) throw Error('Select the registered PNGs together.')
   checkBudget(names.length, 'painted layers')
   if (new Set(names).size !== names.length) throw Error('Duplicate PNG filename.')

@@ -59,7 +59,7 @@ node tools/pass.mjs facial performance/character.iki face.mjs polished
 node tools/review.mjs polished review-face --reference reference.png --painting neutral.png
 ```
 
-3. Before reveal the coordinator gives one to three fresh viewers only `review-face/reader/portraits.png` and `review-face/reader/vote.json`. Use a clean context without history, model, thumbnails, report or notes. Keep this local. If working alone, ask the client or coordinator to arrange the read. Never invent a vote. Each viewer picks from the alphabetized names for each numbered portrait. Repeats and ? are allowed. Record neutral separately as Rest. The sheet samples the first 16 presets at most. Check any remainder in the player.
+3. Before reveal the coordinator gives one to three fresh viewers only `review-face/reader/portraits.png` and `review-face/reader/vote.json`. Use a clean context without history, model, thumbnails, report or notes. Keep this local. If working alone, ask the client or coordinator to arrange the read. Never invent a vote. Each viewer picks from the alphabetized names for each numbered portrait. Repeats and ? are allowed. Record neutral separately as Rest. The sheet samples at most 16 presets and always includes the character's own. The report names any others. Check them in the player.
 4. Collect all completed JSON votes first. Pass their paths together to score once. This writes locked-votes.json before scoring, then scores.json and a guided reply.json. Keep the files together. The reader folder contains no answer key. The surrounding work folder contains the report, so isolating the reader is essential.
 
 ```sh

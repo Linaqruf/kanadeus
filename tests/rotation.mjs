@@ -6,6 +6,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 import { landParts } from '@ikijs/engine'
+import { faceLabels } from '../kit/src/blind.js'
 
 const run = promisify(execFile)
 const width = 480,
@@ -82,13 +83,20 @@ export async function checkRotation(offline, library) {
   assert.ok(stops.length > 4)
   assert.deepEqual([...new Set(stops)], ['-30,-10,0,10,30'], 'Every nodding part has the shaped stops')
   await assert.rejects(build('mixed', plan(full) + pitch), /pitch and rigPlan\.nod both shape the nod/)
+  await assert.rejects(build('lone', plan({ nod: { angle: 18 } })), /only works together with rigPlan\.turn/)
   await assert.rejects(build('steep', plan({ body: { angle: 40 } })), /rigPlan\.body\.angle 40 is outside/)
 
   // A drawing module that names a face like a built-in one replaces it.
   const names = flat.expressions.map((e) => e.id)
   assert.ok(names.includes('smile') && names.length > 3)
   const own = await build('own', 'export const repertoire = { faces: { smile: { AngleZ: 7 }, sly: { AngleZ: -4 } } }\n')
-  assert.deepEqual(own.expressions.map((e) => e.id), [...names, 'sly'], 'No face twice, and the order stays')
+  assert.deepEqual(own.expressions.map((e) => e.id), [...names.filter((n) => n !== 'smile'), 'smile', 'sly'], 'No face twice, and the own ones come last')
   assert.deepEqual(own.expressions.find((e) => e.id === 'smile').parameters, [{ parameter: 'ParamAngleZ', value: 7, blend: 'add' }])
+  // Together with the built-in faces eight own ones can be more than a sheet for the blind read holds.
+  const mine = Array.from({ length: 8 }, (_, i) => 'own' + i),
+    many = await build('many', 'export const repertoire = { faces: ' + JSON.stringify(Object.fromEntries(mine.map((id, i) => [id, { AngleZ: i + 1 }]))) + ' }\n'),
+    labels = faceLabels(many)
+  assert.ok(many.expressions.length > 16 && labels.length === 17)
+  assert.ok(mine.every((id) => labels.includes(id)), 'Every own face is on the sheet: ' + labels)
   console.log('PASS · chest and head turn as solid forms on request, and own faces replace built-in ones')
 }

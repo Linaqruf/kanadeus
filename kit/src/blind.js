@@ -2,8 +2,10 @@
 // the original reads. Repeated guesses and "?" are valid and never get a free hit.
 const hash = (s) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s)
 const label = (s) => typeof s === 'string' && s.trim() && s.length <= 120 && !/[\r\n]/.test(s)
+// A sheet holds sixteen faces. The character's own ones come after the built-in ones and must not be left out.
+export const sheetFaces = (model) => (model.expressions ?? []).slice(-16)
 export function faceLabels(model) {
-  const labels = ['Rest', ...(model.expressions ?? []).slice(0, 16).map((e) => e.id)]
+  const labels = ['Rest', ...sheetFaces(model).map((e) => e.id)]
   if (
     labels.length < 2 ||
     !labels.every(label) ||
