@@ -74,9 +74,13 @@
           aria-label="Artwork"
         >
           <div id="peerPane" hidden>
-            <img alt="Reference for comparison" id="peer" draggable="false" /><span
-              id="peerLabel"
-            ></span>
+            <img alt="Reference for comparison" id="peer" draggable="false" /><canvas
+              id="peerLive"
+              aria-label="Rig for comparison"
+              hidden
+            ></canvas
+            ><span id="peerLabel"></span
+            ><select id="peerTake" aria-label="Compare with" hidden></select>
           </div>
           <div id="takePane">
             <div id="art">

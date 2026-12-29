@@ -10,6 +10,7 @@ import { checkStorage } from './storage.mjs'
 import { configuredPort } from '../local/server.mjs'
 import { checkPace } from './pace.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
+import { checkCompare } from './compare.mjs'
 import { chromium } from 'playwright-core'
 import { createCanvas } from '@napi-rs/canvas'
 import { checkVideo } from './video.mjs'
@@ -809,6 +810,7 @@ try {
   console.log(
     'PASS · self-review repair reuses existing folder and carries feedback without a second tool kit'
   )
+  await checkCompare(await open(url('Studio.html'), 1366, 768), png)
   // A square portrait arrives for a taller original. A pin on the blue line
   // must reach that same line in the artist's preview, even with margins.
   const cropped = await open(url('Studio.html'), 1366, 768)
