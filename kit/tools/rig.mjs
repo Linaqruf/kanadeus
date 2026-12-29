@@ -88,15 +88,18 @@ if (
   if (keep) {
     const stack = new Map(checkedStack.report.layers.map(({ role }, i) => [role, i]))
     // The rig splits a painted arm into an elbow cap, a forearm and an upper arm.
-    const z = (p) =>
-      stack.get(p.id.replace(/^lash_(closed|smile)_/, 'lash_').replace(/^(elbow|forearm)_(?=[LR]$)/, 'arm_'))
+    const roleOf = (p) =>
+      p.id.replace(/^lash_(closed|smile)_/, 'lash_').replace(/^(elbow|forearm)_(?=[LR]$)/, 'arm_')
+    const z = (p) => stack.get(roleOf(p))
     if (model.parts.some((p) => z(p) === undefined))
       throw Error('Cannot resolve cutout order for generated rig parts.')
     // Arms listed below the body stay hidden behind it. A forearm comes to the front as soon as
     // its elbow bends, while the two hardly overlap.
-    const torso = model.parts.filter((p) => p.mesh && /^(body|(leg|shoe)_[LR])$|_body__/.test(p.id)),
-      front = Math.max(...torso.map(z)),
-      behind = new Set()
+    const isTorso = (p) => p.mesh && /^(body|(leg|shoe)_[LR])$|_body__/.test(p.id),
+      isArm = (p) => /^(elbow|forearm|arm)_[LR]$/.test(p.id),
+      torso = model.parts.filter(isTorso),
+      behind = new Set(),
+      lift = new Map()
     for (const p of model.parts) {
       const [, joint, side] = p.id.match(/^(elbow|forearm|arm)_([LR])$/) ?? []
       const by = joint ? torso.filter((q) => z(q) > z(p)).map((q) => q.id) : []
@@ -106,7 +109,40 @@ if (
       if (joint !== 'arm') stops.push({ value: 4, amount: 0 })
       p.occlusion = { by, parameter: 'ParamElbow' + side, stops }
     }
-    const depth = (p) => (behind.has(p) ? front + z(p) / 1000 : z(p))
+    // Lift an arm only past the torso parts that stand in its way. A part listed over the arm that
+    // covers it (a side lock of hair) has to stay over it, so the arm may not pass that one.
+    const { width: w, height: h } = checkedStack.report,
+      sheet = createCanvas(w, h).getContext('2d'),
+      alpha = async (role) => {
+        sheet.clearRect(0, 0, w, h)
+        sheet.drawImage(await loadImage(painted.get(role + '.png')), 0, 0)
+        return sheet.getImageData(0, 0, w, h).data
+      }
+    for (const arm of new Set([...behind].map(roleOf))) {
+      const mine = await alpha(arm),
+        over = model.parts.filter((q) => !isArm(q) && z(q) > stack.get(arm)),
+        covers = new Set()
+      for (const role of new Set(over.map(roleOf))) {
+        const theirs = await alpha(role)
+        for (let i = 3; i < mine.length; i += 4)
+          if (mine[i] && theirs[i]) {
+            covers.add(role)
+            break
+          }
+      }
+      const stays = over.filter((q) => covers.has(roleOf(q)) && !isTorso(q)),
+        limit = Math.min(...stays.map(z)),
+        stuck = over.find((q) => covers.has(roleOf(q)) && isTorso(q) && z(q) > limit)
+      if (stuck) {
+        const above = stays.find((q) => z(q) === limit).id
+        throw Error(
+          `Cannot resolve cutout order: ${arm} has to stay behind ${above}, which covers it, and in front of ${stuck.id}, which is listed above ${above}. Change the listing of one of them.`
+        )
+      }
+      const low = torso.filter((q) => z(q) > stack.get(arm) && z(q) < limit)
+      if (low.length) lift.set(arm, Math.max(...low.map(z)))
+    }
+    const depth = (p) => (lift.has(roleOf(p)) ? lift.get(roleOf(p)) + z(p) / 1000 : z(p))
     model.parts.sort((a, b) => depth(a) - depth(b)).forEach((p, i) => (p.order = i))
     const { layers, ...proof } = checkedStack.report
     report.cutout = { ...proof, layers: layers.length }

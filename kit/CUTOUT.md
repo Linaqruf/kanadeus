@@ -47,7 +47,7 @@ The first command writes `painting.png` for the neutral character, `flattened.pn
 
 Look whose outline runs between arm and torso. In most standing poses the chest, waist or hip covers the inner side of a hanging arm. Then the visible edge of the arm is really the outline of the body.
 
-1. List `arm_L` and `arm_R` **below** `body`. The builder keeps the arms behind it and brings a forearm to the front as soon as its elbow bends.
+1. List `arm_L` and `arm_R` **below** `body`. The builder keeps the arms behind it and brings a forearm to the front as soon as its elbow bends. Parts that cover an arm and are listed above it, such as a side lock of hair, stay over it. If an arm would have to pass the body and stay behind such a part at once, the build stops and names the layers. List them in another order.
 2. Paint the hidden inner side of each arm up to its full width, with its own outline and the tone of the visible skin or sleeve beside it. Let that outline end well above the armpit, so a raised arm shows no open corner.
 3. Give the arm the round cap of the shoulder and cut toward the armpit, along a drawn fold if there is one. A shoulder left on the body stays behind as a stub when the arm rises.
 4. Give the dark outline between both to the body, including its soft edge. Leftover samples show up as a dotted line inside the raised arm.

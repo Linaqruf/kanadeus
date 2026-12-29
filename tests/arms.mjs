@@ -39,7 +39,20 @@ export async function checkCutoutArms(kit, folder) {
     for (const [, , ...box] of cut) g.clearRect(...box)
     fs.writeFileSync(path.join(cwd, file), canvas.toBuffer('image/png'))
   }
-  const build = async (name, layers) => {
+  // The hidden paint of an arm is what the layers above cover, so it overlaps every one of them.
+  const covered = ([, color, ...box], above) => {
+    const canvas = createCanvas(300, 380),
+      g = canvas.getContext('2d'),
+      mask = createCanvas(300, 380),
+      m = mask.getContext('2d')
+    g.fillStyle = color
+    g.fillRect(...box)
+    for (const [, , ...other] of above) m.fillRect(...other)
+    g.globalCompositeOperation = 'destination-in'
+    g.drawImage(mask, 0, 0)
+    return canvas
+  }
+  const build = async (name, layers, shelter = false) => {
     fs.mkdirSync(path.join(cwd, name))
     // The front layer owns a shared sample. What it covers is hidden paint.
     paint('reference.png', layers)
@@ -48,7 +61,10 @@ export async function checkCutoutArms(kit, folder) {
         above = layers.slice(i + 1)
       paint(name + '/' + id + '.png', [layer], above)
       const entry = { id, visible: id + '.png' }
-      if (id.startsWith('arm') && above.some(([other]) => other === 'body')) {
+      if (shelter && id.startsWith('arm')) {
+        fs.writeFileSync(path.join(cwd, name, id + '-hidden.png'), covered(layer, above).toBuffer('image/png'))
+        entry.hidden = id + '-hidden.png'
+      } else if (id.startsWith('arm') && above.some(([other]) => other === 'body')) {
         paint(name + '/' + id + '-hidden.png', [[id, layer[1], layer[2] + (id === 'arm_R' ? 30 : 0), layer[3], layer[4] - 30, layer[5]]])
         entry.hidden = id + '-hidden.png'
       }
@@ -78,5 +94,30 @@ export async function checkCutoutArms(kit, folder) {
     assert.equal(stops[0].amount, 1, 'At rest the body covers ' + p.id)
     assert.equal(stops.at(-1).amount, p.id.startsWith('arm') ? 1 : 0, 'Only the bent forearm comes to the front')
   }
+  // A side lock lies over the right arm. A small body piece touches neither arm, and where the
+  // list puts it must not decide whether the arm shows over the lock.
+  const lock = ['hair_side_R', '#6040a0', 55, 230, 30, 100],
+    bangs = ['hair_front', '#8060c0', 75, 45, 150, 45],
+    pin = ['piece_body__pin', '#ffd000', 145, 330, 10, 10],
+    [, , , face, ...features2] = stack,
+    base = [wide(armR, 0), wide(armL, -30), body, face, ...features2]
+  const position = (parts, id) => parts.findIndex((p) => p.id === id)
+  for (const [name, layers] of [
+    ['pin-early', [wide(armR, 0), wide(armL, -30), body, pin, face, ...features2, bangs, lock]],
+    ['pin-last', [...base, bangs, lock, pin]],
+  ]) {
+    const parts = await build(name, layers, true)
+    assert.ok(position(parts, 'body') < position(parts, 'arm_R'), name + ': the arm comes in front of the body')
+    assert.ok(position(parts, 'arm_R') < position(parts, 'hair_side_R'), name + ': the lock stays over the arm')
+    assert.ok(position(parts, 'arm_L') > position(parts, 'body'), name + ': the other arm still passes the body')
+  }
+
+  // The same lock below the body: the arm cannot stay behind the lock and pass the body.
+  const clash = await build('clash', [wide(armR, 0), wide(armL, -30), lock, body, face, ...features2, bangs], true).then(
+    () => '',
+    (error) => String(error.stderr)
+  )
+  for (const named of ['Cannot resolve cutout order', 'arm_R', 'hair_side_R', 'body'])
+    assert.ok(clash.includes(named), 'The message names ' + named + ': ' + clash)
   console.log('PASS · arms with original pixels bend at the elbow, behind or in front of the body')
 }
