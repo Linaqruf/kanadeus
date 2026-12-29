@@ -1,6 +1,8 @@
 import { IkiPlayer } from '@ikijs/engine'
 import { loadIkiModel } from '@ikijs/format'
+import { pacing } from './pace.js'
 import { poseAt, duration } from '../kit/src/acting.js'
+import { message } from './ui.js'
 import { rehearse, showHairShade } from '../kit/src/dynamics.js'
 import { rigPreview } from './rig-preview.js'
 import { showNote } from './ui.js'
@@ -13,22 +15,67 @@ const playerSize = 2160
 const takes = new Map()
 const aim = $('aim'),
   pane = $('takePane'),
-  peer = $('peer')
+  peer = $('peer'),
+  peerLive = $('peerLive')
 const pairSpace = matchMedia('(min-width: 970px) and (min-height: 511px)')
 export const isPaired = () => !$('peerPane').hidden
+// The left view shows the original or another take. A rig there runs on the
+// same clock, physics setting and rest pose as the one under review.
+let peerAsset = null,
+  peerPlayer,
+  peerRig = null
 export function pair(asset, left = '', right = '') {
   const paired = !!asset && pairSpace.matches
   $('peerPane').hidden = $('takeLabel').hidden = !paired
   sheet.classList.toggle('paired', paired)
   $('pair').setAttribute('aria-pressed', paired)
+  const changed = paired && asset.id !== peerAsset?.id
+  if (!paired || changed) peerRig = null
+  peerAsset = paired ? asset : null
   if (paired) {
     split(null)
-    peer.src = asset.data
     $('peerLabel').textContent = left
     $('takeLabel').textContent = right
+    const rig = asset.kind === 'rig'
+    peer.hidden = rig
+    peerLive.hidden = !rig
+    if (!rig) peer.src = asset.data
+    else {
+      // Compare both rigs from the same rest pose.
+      if (live.running()) reset()
+      if (changed) loadPeer(asset)
+    }
   }
+  live.lock(paired && asset.kind === 'rig')
   if (mode === 'manual') fit()
   else framing(mode)
+}
+async function loadPeer(asset) {
+  peerLive.style.visibility = 'hidden'
+  try {
+    const parsed = loadIkiModel(asset.data)
+    const scene = rehearse(parsed, poseAt, duration)
+    peerPlayer ??= new IkiPlayer(peerLive)
+    const r = await peerPlayer.load(parsed)
+    if (r.superseded || peerAsset !== asset) return
+    if (r.failedTextures.length) throw Error('Could not load the rig textures.')
+    canvasSize(peerLive, asset)
+    peerRig = { model: parsed, pose: scene }
+    if (live.inspecting()) mirrorPose()
+    else syncPeer()
+    peerLive.style.visibility = ''
+  } catch (e) {
+    if (peerAsset === asset) message(e.message)
+  }
+}
+function syncPeer() {
+  if (peerRig) show(peerPlayer, peerRig.model, neutral ? {} : peerRig.pose(seconds, simulate))
+}
+// While the client moves a slider, both rigs take the same pose.
+function mirrorPose() {
+  if (!peerRig) return
+  const held = model.parameters.map((p) => [p.id.slice(5), engine.getParameter(p.id)])
+  show(peerPlayer, peerRig.model, Object.fromEntries(held))
 }
 pairSpace.onchange = () => {
   if (isPaired()) $('pair').click()
@@ -48,8 +95,9 @@ const slider = $('divider'),
   curtain = $('curtain')
 let bounds = null
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
-const live = rigPreview(updatePin)
+const live = rigPreview(updatePin, mirrorPose)
 export const dismissInspector = live.dismiss
+const pace = pacing(() => seconds)
 let zoom = 1,
   cx = 0.5,
   cy = 0.5,
@@ -149,6 +197,17 @@ export function setPin(pin) {
   placed = pin
   updatePin()
 }
+// Start outside the ring around the pin and finish with a head at the target.
+function arrowPath(x, y, toX, toY, gap, head) {
+  const angle = Math.atan2(toY - y, toX - x),
+    start = Math.min(gap, Math.hypot(toX - x, toY - y) / 2)
+  const point = (x, y, turn, length) => [x + Math.cos(turn) * length, y + Math.sin(turn) * length].join(' ')
+  const tip = toX + ' ' + toY
+  return (
+    'M' + point(x, y, angle, start) + 'L' + tip +
+    'M' + point(toX, toY, angle + 2.6, head) + 'L' + tip + 'L' + point(toX, toY, angle - 2.6, head)
+  )
+}
 function updatePin() {
   const dot = $('pin')
   dot.hidden =
@@ -162,12 +221,20 @@ function updatePin() {
         neutral !== placed.neutral ||
         simulate !== (placed.physics !== false) ||
         Math.abs(seconds - placed.seconds) > 0.01))
+  $('arrow').hidden = dot.hidden || !placed.to
   if (dot.hidden) return
+  if (placed.to) {
+    const { offsetWidth: w, offsetHeight: h } = art
+    const path = arrowPath(placed.x * w, placed.y * h, placed.to.x * w, placed.to.y * h, 16, 11)
+    for (const line of $('arrow').querySelectorAll('path')) line.setAttribute('d', path)
+  }
   // Keep the target centered on the saved coordinates. Only the number
   // moves, including when a zoomed frame is panned against an edge.
   dot.style.left = placed.x * 100 + '%'
   dot.style.top = placed.y * 100 + '%'
-  dot.classList.toggle('left', art.offsetLeft + placed.x * art.offsetWidth > pane.clientWidth - 44)
+  // It also makes room for an arrow that points to the right.
+  const left = art.offsetLeft + placed.x * art.offsetWidth
+  dot.classList.toggle('left', left > pane.clientWidth - 44 || (placed.to?.x > placed.x && left > 44))
   dot.classList.toggle('below', art.offsetTop + placed.y * art.offsetHeight < 44)
 }
 const limit = (v, min, max) => Math.max(min, Math.min(max, v))
@@ -196,8 +263,18 @@ function fit() {
       (mode === 'full' && !$('stage').classList.contains('review') ? -13 : 0) +
       'px',
   })
-  if (isPaired())
-    for (const prop of ['width', 'height', 'left', 'top']) peer.style[prop] = art.style[prop]
+  if (isPaired()) {
+    // A take can fill only part of the shared frame, on this side as well.
+    const part = contentSize(peerAsset, bounds)
+    for (const node of [peer, peerLive])
+      Object.assign(node.style, {
+        width: width * part.w + 'px',
+        height: height * part.h + 'px',
+        left: parseFloat(art.style.left) + (width * (1 - part.w)) / 2 + 'px',
+        top: parseFloat(art.style.top) + (height * (1 - part.h)) / 2 + 'px',
+      })
+    if (peerRig) peerPlayer.renderFrame()
+  }
   updateSplit()
   if (placed) updatePin()
   for (const [id, name] of [
@@ -249,10 +326,14 @@ function setTime() {
   $('timer').textContent = '0:' + seconds.toFixed(2).padStart(5, '0')
   updatePin()
 }
+function show(player, rig, values) {
+  for (const p of rig.parameters) player.setParameter(p.id, values[p.id.slice(5)] ?? p.default)
+  player.renderFrame()
+}
 function apply(values) {
   if (!model || current?.kind !== 'rig') return
-  for (const p of model.parameters) engine.setParameter(p.id, values[p.id.slice(5)] ?? p.default)
-  engine.renderFrame()
+  show(engine, model, values)
+  syncPeer()
   setTime()
 }
 function seek(s) {
@@ -311,12 +392,13 @@ function tick(now) {
   if (playing && model && current?.kind === 'rig' && !document.hidden) {
     const dt = prev ? Math.min((now - prev) / 1000, 0.1) : 0
     prev = now
-    seek((seconds + dt) % duration)
+    seek(pace.next(seconds, dt))
   }
   if (playing) frameRequest = requestAnimationFrame(tick)
 }
 $('play').onclick = () => {
   live.pause()
+  if (!playing && pace.begin(seconds) !== seconds) seek(pace.begin(seconds))
   state(!playing)
 }
 $('rest').onclick = reset
@@ -326,12 +408,19 @@ $('scrub').oninput = (e) => {
   stop()
   seek(at)
 }
+function canvasSize(canvas, { width, height }) {
+  const s = Math.min(1, playerSize / Math.max(width, height))
+  canvas.width = Math.round(width * s)
+  canvas.height = Math.round(height * s)
+}
 export async function load(asset, { frame = null, reference = null } = {}) {
   const wasIdle = live.running()
   live.dismiss()
   stop()
-  if (frame) takes.clear()
-  else if (current?.kind === 'rig') takes.set(current.id, { neutral, seconds, simulate, idle: wasIdle })
+  if (frame) {
+    takes.clear()
+    pace.reset()
+  } else if (current?.kind === 'rig') takes.set(current.id, { neutral, seconds, simulate, idle: wasIdle })
   const rig = asset.kind === 'rig'
   if (rig && active !== asset.id) {
     const parsed = loadIkiModel(asset.data)
@@ -347,9 +436,7 @@ export async function load(asset, { frame = null, reference = null } = {}) {
     showHairShade(model, shaded)
     pose = next
     active = asset.id
-    const s = Math.min(1, playerSize / Math.max(asset.width, asset.height))
-    el.width = Math.round(asset.width * s)
-    el.height = Math.round(asset.height * s)
+    canvasSize(el, asset)
   }
   if (!rig) {
     still.src = asset.data
@@ -374,6 +461,7 @@ export async function load(asset, { frame = null, reference = null } = {}) {
     neutral = true
     seconds = 0
     setTime()
+    syncPeer()
   }
   syncPhysics()
   syncShade()
@@ -381,16 +469,52 @@ export async function load(asset, { frame = null, reference = null } = {}) {
   else fit()
   updatePin()
 }
+// Draw every frame of the scene in order at a fixed size, whatever the window
+// shows. The visitor has to copy the canvas before its first await, while the
+// picture is still there.
+export async function film({ width, height }, fps, visit) {
+  state(false)
+  const rig = model,
+    scene = pose,
+    physics = simulate,
+    count = duration * fps,
+    canvas = document.createElement('canvas')
+  // The player takes the size of its picture from the page. This canvas is not
+  // on it, so name the size here. The half pixel survives the rounding down.
+  const side = (length) => ({ get: () => (length + 0.5) / (window.devicePixelRatio || 1) })
+  Object.defineProperties(canvas, { clientWidth: side(width), clientHeight: side(height) })
+  const player = new IkiPlayer(canvas)
+  try {
+    if ((await player.load(rig)).failedTextures.length) throw Error('Could not load the rig textures.')
+    for (let i = 0; i < count; i++) {
+      const values = scene(i / fps, physics)
+      for (const p of rig.parameters) player.setParameter(p.id, values[p.id.slice(5)] ?? p.default)
+      player.renderFrame()
+      await visit(canvas, i, count)
+    }
+    return count
+  } finally {
+    player.destroy()
+    // Browsers allow few of these at once and would drop the one on the desk.
+    canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+}
 // Capture immediately, before a different take or playhead can replace this pose.
 export function pinPreview(pin) {
   const source = current.kind === 'rig' ? el : still
   const w = source.naturalWidth || source.width,
     h = source.naturalHeight || source.height
   if (!w || !h || pin.x == null) return
-  const point = artworkPoint(pin, current, bounds)
-  const size = Math.min(w, h, Math.max(64, (Math.min(w, h) * 0.64) / Math.sqrt(pin.zoom)))
-  const x = limit(point.x * w - size / 2, 0, w - size),
-    y = limit(point.y * h - size / 2, 0, h - size)
+  const point = artworkPoint(pin, current, bounds),
+    target = pin.to ? artworkPoint(pin.to, current, bounds) : point
+  // Keep the whole arrow in the picture. A long one can need more than the
+  // short side of the artwork, which leaves an empty margin.
+  const reach = Math.max(Math.abs(target.x - point.x) * w, Math.abs(target.y - point.y) * h) * 1.3
+  const size = Math.max(reach, Math.min(w, h, Math.max(64, (Math.min(w, h) * 0.64) / Math.sqrt(pin.zoom))))
+  const corner = (center, side) =>
+    size > side ? (side - size) / 2 : limit(center * side - size / 2, 0, side - size)
+  const x = corner((point.x + target.x) / 2, w),
+    y = corner((point.y + target.y) / 2, h)
   const out = document.createElement('canvas')
   out.width = out.height = 384
   const ctx = out.getContext('2d')
@@ -398,14 +522,18 @@ export function pinPreview(pin) {
   ctx.fillRect(0, 0, 384, 384)
   if (current.kind === 'rig') engine.renderFrame()
   ctx.drawImage(source, x, y, size, size, 0, 0, 384, 384)
-  ctx.beginPath()
-  ctx.arc(((point.x * w - x) * 384) / size, ((point.y * h - y) * 384) / size, 16, 0, 2 * Math.PI)
+  const at = (p) => [((p.x * w - x) * 384) / size, ((p.y * h - y) * 384) / size]
+  const mark = new Path2D(pin.to ? arrowPath(...at(point), ...at(target), 18, 18) : '')
+  const ring = new Path2D()
+  ring.arc(...at(point), 16, 0, 2 * Math.PI)
+  mark.addPath(ring)
+  ctx.lineCap = ctx.lineJoin = 'round'
   ctx.strokeStyle = 'white'
   ctx.lineWidth = 8
-  ctx.stroke()
+  ctx.stroke(mark)
   ctx.strokeStyle = '#b8461a'
   ctx.lineWidth = 4
-  ctx.stroke()
+  ctx.stroke(mark)
   return out.toDataURL('image/png')
 }
 const viewOnly = () => $('review').hidden || current?.preview || live.inspecting() || $('review').classList.contains('complete')
@@ -510,14 +638,13 @@ export function events(place) {
   art.onpointercancel = art.onlostpointercapture = () => {
     drag = null
   }
-  peer.onpointerdown = art.onpointerdown
-  peer.onpointermove = art.onpointermove
-  peer.onpointerup =
-    peer.onpointercancel =
-    peer.onlostpointercapture =
-      () => {
-        drag = null
-      }
+  for (const node of [peer, peerLive]) {
+    node.onpointerdown = art.onpointerdown
+    node.onpointermove = art.onpointermove
+    node.onpointerup = node.onpointercancel = node.onlostpointercapture = () => {
+      drag = null
+    }
+  }
 }
 function updateSplit() {
   if (slider.hidden) return

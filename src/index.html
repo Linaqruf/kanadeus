@@ -74,9 +74,13 @@
           aria-label="Artwork"
         >
           <div id="peerPane" hidden>
-            <img alt="Reference for comparison" id="peer" draggable="false" /><span
-              id="peerLabel"
-            ></span>
+            <img alt="Reference for comparison" id="peer" draggable="false" /><canvas
+              id="peerLive"
+              aria-label="Rig for comparison"
+              hidden
+            ></canvas
+            ><span id="peerLabel"></span
+            ><select id="peerTake" aria-label="Compare with" hidden></select>
           </div>
           <div id="takePane">
             <div id="art">
@@ -86,6 +90,7 @@
               ></canvas
               ><img id="curtain" alt="" hidden />
               <div id="aim" aria-hidden="true" hidden></div>
+              <div id="arrow" aria-hidden="true" hidden><svg><path /><path /></svg></div>
               <div id="pin" hidden>1</div>
             </div>
             <span id="takeLabel" hidden></span>
@@ -128,6 +133,21 @@
               aria-label="Rehearsal time"
             />
             <span class="end">0:10</span
+            ><button id="pace" aria-controls="paceMenu" aria-expanded="false">1×</button
+            ><div id="paceMenu" class="float" role="group" aria-label="Speed and loop" hidden>
+              <div class="row">
+                <span>Speed</span>
+                <button data-speed="1">1×</button><button data-speed="0.5">½×</button
+                ><button data-speed="0.25">¼×</button>
+              </div>
+              <div class="row">
+                <span>Loop</span>
+                <button id="loopFrom" title="Repeat from the current time">Start here</button
+                ><button id="loopTo" title="Repeat up to the current time">End here</button
+                ><button id="loopClear">Clear</button>
+              </div>
+              <small id="loopRange" role="status"></small>
+            </div
             ><button id="rest" title="Show neutral pose" aria-label="Rest, show neutral pose">
               <i data-icon="restart"></i><span>Rest</span>
             </button>
@@ -183,6 +203,7 @@
             <div class="row">
               <button id="advice" class="link" hidden>View advice</button
               ><button id="retry" class="link" hidden>Try again</button
+              ><button id="notify" class="link" aria-pressed="false" title="Show a notification when the agent delivers or stops" hidden>Notify me</button
               ><button id="cancelRequest" class="link" title="The agent keeps working until you stop it in chat">Stop waiting</button>
             </div>
           </section>
@@ -246,6 +267,10 @@
             <h2>Direction notes <span id="noteCount"></span></h2>
             <p class="keyboardHint">Arrows move the pin. Shift + arrows pan. Enter places it.</p>
             <p id="anchor" aria-live="polite"></p>
+            <div id="reach" class="row" hidden>
+              <button id="arrowTo" class="link" title="Point from the pin in the direction you want">Add arrow</button
+              ><button id="endAt" class="link" title="Let the note cover the scene up to the playhead">Set end time</button>
+            </div>
             <label class="visuallyHidden" for="note">Write a direction note</label>
             <textarea
               id="note"
