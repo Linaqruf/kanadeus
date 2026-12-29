@@ -226,12 +226,12 @@ async function check(kit) {
     const low = entries(ends, { [id]: -30 }),
       high = entries(ends, { [id]: 30 })
     same(entries(old, { [id]: -10 }), low, 'near end of ' + control)
-    const a = entries(old, { [id]: 0 }),
+    const a = entries(old, { [id]: 29 }),
       b = entries(old, { [id]: 30 }),
       far = b.map(([name, kind, v], i) => [
         name,
         kind,
-        v.map((x, j) => (kind === 'hidden' ? x : x + ((x - a[i][2][j]) * 20) / 30)),
+        v.map((x, j) => (kind === 'hidden' ? x : x + (x - a[i][2][j]) * 20)),
       ])
     same(far, high, 'far end of ' + control)
     assert.ok(
