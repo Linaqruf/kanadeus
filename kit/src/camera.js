@@ -8,10 +8,12 @@ export async function openCamera(onFace, onEnd) {
     worker = new Worker('/follow-worker.js', { type: 'module' })
   let open = true,
     waiting = true,
-    shown = -1
+    shown = -1,
+    ended
   function close(reason) {
     if (!open) return
     open = false
+    ended = reason
     worker.terminate()
     for (const track of stream.getTracks()) track.stop()
     video.srcObject = null
@@ -45,8 +47,10 @@ export async function openCamera(onFace, onEnd) {
     video.srcObject = stream
     await video.play()
   } catch (error) {
+    // A tracker that fails early also interrupts the camera. Name the tracker then.
+    const reason = ended
     close()
-    throw error
+    throw reason ? Error(reason) : error
   }
   worker.postMessage({ start: true })
   look()

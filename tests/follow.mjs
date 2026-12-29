@@ -300,6 +300,27 @@ export async function checkFollow(offline, library, launch) {
     assert.deepEqual(errors, [])
     await p.close()
 
+    // Without its tracker the player must not blame the camera, and the camera goes off again.
+    const broken = await browser.newPage()
+    await broken.addInitScript(() => {
+      window.tracks = []
+      const get = MediaDevices.prototype.getUserMedia
+      MediaDevices.prototype.getUserMedia = async function (wish) {
+        const stream = await get.call(this, wish)
+        window.tracks.push(...stream.getTracks())
+        return stream
+      }
+    })
+    await broken.route('**/follow-worker.js', (route) => route.abort())
+    await broken.goto(url)
+    await broken.waitForSelector('#follow:enabled')
+    await broken.click('#follow')
+    await broken.waitForFunction(() => document.querySelector('#status').textContent === 'The face tracker could not start.')
+    await broken.waitForSelector('#follow:enabled')
+    assert.equal(await broken.textContent('#follow'), 'Follow my face')
+    assert.deepEqual(await broken.evaluate(() => window.tracks.map((t) => t.readyState)), ['ended'])
+    await broken.close()
+
     // One closed line cannot open. The player says so and leaves it alone.
     const simple = await live(path.join(cwd, 'take-simple'), { port: 0 })
     try {

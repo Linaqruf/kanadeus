@@ -110,6 +110,8 @@ $('follow').onclick = () => {
         }
       )
     } catch (e) {
+      // The browser reports its own refusals as a DOMException.
+      if (!(e instanceof DOMException)) throw e
       throw Error(e.name === 'NotAllowedError' ? 'Allow the camera in your browser, then try again.' : 'No camera could be opened.')
     }
     idle()
