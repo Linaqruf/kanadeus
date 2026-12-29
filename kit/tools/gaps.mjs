@@ -1,12 +1,13 @@
 // Turn the gaps of all frames into a few named spots, a sheet and one flag.
 import { loadImage } from '@napi-rs/canvas'
 
-// `found` lists { pose, gaps } for test poses and { time, gaps } for the scene.
+// `found` lists { pose, gaps, more } for test poses and { time, gaps, more } for the scene.
+// `more` counts the gaps of that frame that were not looked at.
 // `open` looks at one gap again and returns its parts and pictures, or nothing for a natural opening.
 export async function gapSpots(found, height, open) {
   const places = [],
     reach = height * 0.04
-  const items = found.flatMap(({ gaps, ...at }) => gaps.map((gap) => ({ ...at, gap })))
+  const items = found.flatMap(({ gaps, more, ...at }) => gaps.map((gap) => ({ ...at, gap })))
   // Lead with the scene. That is what the client sees.
   items.sort((a, b) => (a.time === undefined) - (b.time === undefined) || b.gap.size - a.gap.size)
   for (const item of items) {
@@ -25,8 +26,9 @@ export async function gapSpots(found, height, open) {
   const most = (place) => Math.max(...place.map(({ gap }) => gap.covered))
   places.sort((a, b) => Math.round(most(b)) - Math.round(most(a)))
   // One seam often opens in several places. The two parts beside it tell seams apart.
-  const spots = new Map()
-  for (const place of places.slice(0, 20)) {
+  const spots = new Map(),
+    shown = 20
+  for (const place of places.slice(0, shown)) {
     for (const worst of place.slice(0, 3)) {
       const view = await open(worst.time ?? worst.pose, worst.gap.box)
       if (!view?.parts.length) continue
@@ -38,11 +40,21 @@ export async function gapSpots(found, height, open) {
       break
     }
   }
-  return [...spots.values()].map((spot) => ({
-    ...spot,
-    scene: [...spot.scene].sort((a, b) => a - b),
-    poses: [...spot.poses],
-  }))
+  // Say what the limits left out instead of dropping it unseen.
+  const cut = found.filter((f) => f.more),
+    limit = {
+      frames: cut.length,
+      gaps: cut.reduce((a, f) => a + f.more, 0),
+      places: Math.max(0, places.length - shown),
+    }
+  return {
+    spots: [...spots.values()].map((spot) => ({
+      ...spot,
+      scene: [...spot.scene].sort((a, b) => a - b),
+      poses: [...spot.poses],
+    })),
+    limit: limit.gaps || limit.places ? limit : null,
+  }
 }
 
 const where = ({ parts, worst }, { width, height }) => {
@@ -53,7 +65,7 @@ const where = ({ parts, worst }, { width, height }) => {
   return (edge ? 'at the picture edge of ' : 'inside ') + parts[0]
 }
 
-export async function gapSheet(spots, report, sheet, rest) {
+export async function gapSheet({ spots, limit }, report, sheet, rest) {
   report.gaps = spots.map(({ parts, scene, poses, worst }) => ({
     parts,
     scene,
@@ -61,6 +73,13 @@ export async function gapSheet(spots, report, sheet, rest) {
     worst: worst.time ?? worst.pose,
     box: worst.gap.box.map((v) => Math.round((v * report.modelSize.width) / report.width)),
   }))
+  if (limit) {
+    report.gapLimit = limit
+    const left = []
+    if (limit.gaps) left.push(limit.gaps + ' gaps in ' + limit.frames + ' frames or poses')
+    if (limit.places) left.push(limit.places + ' places')
+    report.flags.push('The search for background inside the character left out ' + left.join(' and ') + '. Look at 10-depth and 15-travel.')
+  }
   if (!spots.length) return
   const cells = []
   for (const spot of spots.slice(0, 6)) {

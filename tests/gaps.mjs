@@ -2,13 +2,15 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 
 const run = promisify(execFile)
 // The back hair misses paint behind the lock in front of it. The bun has a hole that belongs there.
-const art = (torn) => `
+// A crowd of drawn openings in the body, larger and more than the tear, must not hide it.
+const art = (torn, crowd = false) => `
 const layer = (createCanvas, draw) => {
   const canvas = createCanvas(300, 380)
   draw(canvas.getContext('2d'))
@@ -25,7 +27,14 @@ export const paint = (createCanvas) => ({
     oval(g, 150, 170, 118, 130, '#5a3f78')
     if (${torn}) g.clearRect(224, 130, 23, 90)
   }),
-  'body.png': layer(createCanvas, (g) => { g.fillStyle = '#3c5a78'; g.fillRect(75, 280, 150, 100) }),
+  'body.png': layer(createCanvas, (g) => {
+    g.fillStyle = '#3c5a78'
+    g.fillRect(75, 280, 150, 100)
+    if (${crowd}) {
+      for (let i = 0; i < 9; i++) g.clearRect(83 + i * 15, 300, 11, 60)
+      for (let i = 0; i < 20; i++) g.clearRect(80 + i * 7, 365, 4, 5)
+    }
+  }),
   'face.png': layer(createCanvas, (g) => oval(g, 150, 180, 72, 98, '#fcd4bc')),
   'eye_L.png': layer(createCanvas, (g) => oval(g, 180, 190, 14, 9, '#224466')),
   'eye_R.png': layer(createCanvas, (g) => oval(g, 120, 190, 14, 9, '#224466')),
@@ -49,17 +58,20 @@ export async function checkGaps(kit, folder) {
   }
   fs.symlinkSync(path.resolve(import.meta.dirname, '../node_modules'), path.join(cwd, 'node_modules'), 'junction')
   const review = async (name) => {
-    fs.writeFileSync(path.join(cwd, name + '.mjs'), art(name === 'torn'))
+    fs.writeFileSync(path.join(cwd, name + '.mjs'), art(name !== 'sound', name === 'crowd'))
     await run(process.execPath, ['tools/rig.mjs', '--draw', name + '.mjs', name], { cwd })
     await run(process.execPath, ['tools/review.mjs', name, 'check-' + name], { cwd })
     const report = JSON.parse(fs.readFileSync(path.join(cwd, 'check-' + name, 'report.json'), 'utf8'))
     return {
       gaps: report.gaps,
       flags: report.flags.filter((flag) => flag.startsWith('Background shows through')),
+      limit: report.gapLimit,
+      left: report.flags.filter((flag) => flag.includes('background inside the character left out')),
       sheet: path.join(cwd, 'check-' + name, '28-gaps.png'),
     }
   }
   const [torn, sound] = await Promise.all([review('torn'), review('sound')])
+  const crowd = await review('crowd')
 
   const [gap] = torn.gaps
   assert.deepEqual(gap?.parts, ['hair_back', 'hair_front'], 'Name the two layers beside the tear')
@@ -84,5 +96,21 @@ export async function checkGaps(kit, folder) {
   assert.deepEqual(sound.gaps, [], 'A repaired rig and a drawn opening need no warning')
   assert.equal(sound.flags.length, 0)
   assert.ok(!fs.existsSync(sound.sheet))
-  console.log('PASS · the review finds background inside the character, names both layers and ignores drawn openings')
+  for (const { limit, left } of [torn, sound]) assert.ok(!limit && !left.length, 'Nothing was left out here: ' + left)
+
+  // Drawn openings go before the limit of gaps per frame. What the limit still cuts is reported.
+  assert.deepEqual(crowd.gaps.map((g) => g.parts), [['hair_back', 'hair_front']], 'The drawn openings hid the tear')
+  assert.deepEqual(crowd.gaps[0].box, gap.box)
+  assert.equal(crowd.flags.length, 1)
+  assert.match(crowd.flags[0], /in the scene between hair_back and hair_front at \d+\.\d s/)
+  assert.ok(crowd.limit?.gaps > 0 && crowd.limit.frames > 0, 'Report the gaps the limit left out')
+  assert.equal(crowd.left.length, 1)
+  assert.match(crowd.left[0], new RegExp('left out ' + crowd.limit.gaps + ' gaps in ' + crowd.limit.frames + ' frames or poses'))
+  // Past twenty places the review stops opening gaps again. It counts them as well.
+  const { gapSpots } = await import(pathToFileURL(path.join(cwd, 'tools/gaps.mjs')))
+  const many = Array.from({ length: 23 }, (_, k) => ({ time: k / 10, more: k ? 0 : 2, gaps: [{ size: 50, box: [k * 40, 0, 4, 4], covered: 1 }] }))
+  const { spots, limit } = await gapSpots(many, 100, async () => ({ parts: ['hair_back', 'hair_front'] }))
+  assert.equal(spots.length, 1)
+  assert.deepEqual(limit, { frames: 1, gaps: 2, places: 3 })
+  console.log('PASS · the review finds background inside the character, names both layers, ignores drawn openings and reports what its limits leave out')
 }

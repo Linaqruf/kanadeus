@@ -192,8 +192,8 @@ try {
     throw Error('Crop extends beyond the painted canvas.')
   fs.mkdirSync(filename('frames'), { recursive: true })
   for (const [id, values] of Object.entries(poses)) {
-    const { png, gaps, ...dif } = await page.evaluate((values) => window.capturePose(values), values)
-    if (gaps.length) found.push({ pose: id, gaps })
+    const { png, gaps, more, ...dif } = await page.evaluate((values) => window.capturePose(values), values)
+    if (gaps.length || more) found.push({ pose: id, gaps, more })
     const buf = Buffer.from(png, 'base64')
     fs.writeFileSync(frameFile(out, id), buf)
     pictures[id] = await loadImage(buf)
@@ -217,10 +217,10 @@ try {
     finishConfig.soles
   )
   if (floor) report.floor = floor
-  const spots = await gapSpots([...open, ...found], report.height, (at, box) =>
+  const seams = await gapSpots([...open, ...found], report.height, (at, box) =>
     page.evaluate(([pose, box]) => window.openGap(pose, box), [poses[at] ?? at, box])
   )
-  await gapSheet(spots, report, sheet, pictures.rest)
+  await gapSheet(seams, report, sheet, pictures.rest)
   report.timeline = checks
   report.largestSteps = [...checks].sort((a, b) => b.meanMaxDelta - a.meanMaxDelta).slice(0, 5)
   const peakTimes = []

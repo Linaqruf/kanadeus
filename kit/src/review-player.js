@@ -83,26 +83,11 @@ window.openRig = async (source, viewHeight) => {
     }
     return [(at[near] - from[near]) * scale, (from[near + 1] - at[near + 1]) * scale]
   }
-  const gaps = () =>
-    findGaps(cover(), covered, v.width, v.height, least)
-      .slice(0, 8)
-      .map(({ size, box, covered }) => ({ size, box, covered }))
-  window.capturePose = (values) => {
-    render(values)
-    const found = gaps()
-    return { png: v.toDataURL('image/png').split(',')[1], ...change(rest, pixels()), gaps: found }
-  }
-  // Open one gap again. Name the parts beside it, or return nothing for a natural opening.
   // Follow each point of the outline back with the part beside it. If the gap was
   // clear there at rest, it is an opening that was drawn and only travelled.
-  window.openGap = (pose, box) => {
-    const shot = () => v.toDataURL('image/png').split(',')[1]
-    const values = typeof pose === 'number' ? scenePose(pose) : pose
-    render(values)
-    const alpha = cover()
-    const gap = findGaps(alpha, covered, v.width, v.height, least).find((g) => g.box.join() === box.join())
-    const now = landed(values),
-      sides = new Map()
+  // Returns the parts beside a tear, or nothing.
+  function trace(gap, alpha, now) {
+    const sides = new Map()
     let points = 0,
       torn = 0
     for (const { part, gap: [x, y] } of outline(gap, alpha, v.width, v.height)) {
@@ -113,14 +98,44 @@ window.openRig = async (source, viewHeight) => {
       points++
       if (painted(covered, v.width, v.height, Math.round(x - dx), Math.round(y - dy))) torn++
     }
-    if (torn <= points / 2) return null
+    return torn > points / 2 ? [...sides].sort((a, b) => b[1] - a[1]).map(([id]) => id) : null
+  }
+  // With more than eight gaps in a frame, drop the drawn openings here, so that
+  // many of them cannot hide a tear: a gap that was clear all over at rest, then
+  // one that traces back to a clear spot. Tracing takes time, so only the 24
+  // largest are traced. `more` counts the ones that nobody looked at.
+  const gaps = (values) => {
+    const alpha = cover(),
+      all = findGaps(alpha, covered, v.width, v.height, least),
+      open = all.length > 8 ? all.filter((gap) => gap.covered > 0) : all,
+      now = open.length > 8 ? landed(values) : null,
+      kept = now ? open.slice(0, 24).filter((gap) => trace(gap, alpha, now)) : open
+    return {
+      gaps: kept.map(({ size, box, covered }) => ({ size, box, covered })),
+      more: Math.max(0, open.length - 24),
+    }
+  }
+  window.capturePose = (values) => {
+    render(values)
+    const found = gaps(values)
+    return { png: v.toDataURL('image/png').split(',')[1], ...change(rest, pixels()), ...found }
+  }
+  // Open one gap again. Name the parts beside it, or return nothing for a natural opening.
+  window.openGap = (pose, box) => {
+    const shot = () => v.toDataURL('image/png').split(',')[1]
+    const values = typeof pose === 'number' ? scenePose(pose) : pose
+    render(values)
+    const alpha = cover()
+    const gap = findGaps(alpha, covered, v.width, v.height, least).find((g) => g.box.join() === box.join())
+    const parts = gap && trace(gap, alpha, landed(values))
+    if (!parts) return null
     const mark = canvas(v.width, v.height),
       g = mark.getContext('2d')
     g.drawImage(v, 0, 0)
     g.fillStyle = '#ff0a78'
     for (const i of gap.samples) g.fillRect(i % v.width, Math.floor(i / v.width), 1, 1)
     return {
-      parts: [...sides].sort((a, b) => b[1] - a[1]).map(([id]) => id),
+      parts,
       seen: shot(),
       marked: mark.toDataURL('image/png').split(',')[1],
     }
@@ -149,13 +164,14 @@ window.openRig = async (source, viewHeight) => {
     let last
     for (let i = 0; i <= 100; i++) {
       const t = (i * duration) / 100
-      render(scenePose(t))
+      const values = scenePose(t)
+      render(values)
       if (floor) {
         floor.compared++
         if (solePixels() !== planted) floor.changed.push(t)
       }
-      const found = gaps()
-      if (found.length) open.push({ time: t, gaps: found })
+      const found = gaps(values)
+      if (found.gaps.length || found.more) open.push({ time: t, ...found })
       const current = pixels()
       if (last) checks.push({ time: t, ...change(last, current) })
       if (shots.has(i)) {
