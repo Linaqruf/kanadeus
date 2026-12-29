@@ -55,6 +55,23 @@ export async function checkNotes(p, png) {
   assert.ok(await entry('Hold the far end').getByText('Still open', { exact: true }).isVisible())
   await entry('Slower at the start').getByText('Reopen').click()
   assert.match((await send()).get(1).status, /still open/)
+
+  // A note on the original is about the character too, so it opens on the latest rig.
+  await p.click('#original')
+  await p.locator('#art').click({ position: { x: 60, y: 90 } })
+  const place = () => p.locator('#pin').evaluate(({ style }) => style.left + ' ' + style.top)
+  const pinned = await place()
+  await p.fill('#note', 'Keep this collar')
+  await p.click('#post')
+  await send()
+  await importRig(p, slidingRig(png, 30), 'fourth.iki')
+  await p.selectOption('#take', { label: 'Rig 1 · first.iki' })
+  await p.waitForFunction(() => document.querySelector('#sceneTitle').textContent === 'first.iki')
+  await entry('Keep this collar').getByText('See it in the new take').click()
+  await p.waitForFunction(() => document.querySelector('#sceneTitle').textContent === 'fourth.iki')
+  assert.ok(await p.isVisible('#pin'))
+  assert.equal(await p.innerText('#pin'), '4')
+  assert.equal(await place(), pinned, 'The pin stays on the same spot')
   await p.close()
   console.log('PASS · earlier notes can be settled or sent again after a new take')
 }

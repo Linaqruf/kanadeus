@@ -13,6 +13,7 @@ import {
   initial,
   earlierNote,
   uncheckedNote,
+  noteKind,
   orderFrom,
   sameBrief,
   local,
@@ -959,9 +960,8 @@ function noteCheck(n) {
     row.append(tag('strong', '✓ Fixed'), action('Reopen', () => mark('open'), 'link'))
     return row
   }
-  const kind = find(n.asset).kind
   const look = async () => {
-    const latest = job.takes.findLast((t) => t.kind === kind)
+    const latest = job.takes.findLast((t) => t.kind === noteKind(job, n))
     await switchTo(latest)
     restoreView(n)
     $('pin').textContent = n.number

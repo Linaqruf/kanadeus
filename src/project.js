@@ -124,6 +124,8 @@ export async function readArt(f, kind) {
   })
   return asset(f.name, kind, data)
 }
+// A note on the original asks for a change in the rig.
+export const noteKind = (job, note) => job.takes.find((t) => t.id === note.asset)?.kind || 'rig'
 // A later rig supersedes feedback on an older rig, not on the drawing.
 // Editing a note puts it back into the next request.
 export function earlierNote(job, note) {
@@ -132,7 +134,7 @@ export function earlierNote(job, note) {
   if (job.order?.workflow !== 'one-shot' || note.pending) return false
   const at = job.takes.findIndex(t => t.id === note.asset)
   const count = note.takeCount ?? at + 1
-  const kind = job.takes[at]?.kind || 'rig'
+  const kind = noteKind(job, note)
   return count > 0 && job.takes.slice(count).some(t => t.kind === kind)
 }
 // The client decides whether a newer take solved an earlier note.
