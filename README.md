@@ -44,7 +44,9 @@ Start with **Artist self-review**. One request covers the drawing and the rig. *
 | **Redraw** (default) | The agent paints new editable layers from scratch. Compare the eyes, line weight and colors with your original. |
 | **Keep pixels** (experimental) | The agent separates visible pixels and fills hidden areas. Look for gaps or double edges on turns. |
 
-### Choose a workspace before you load your PNG
+### Choose a workspace before you load your illustration
+
+Start with a PNG, JPEG, WebP or AVIF of up to 4096 pixels per side. Kanadeus passes a PNG on unchanged and turns the others into one. For **Keep pixels** use a PNG if you have it, because JPEG marks around fine lines stay visible.
 
 <details>
 <summary><strong>Studio.html</strong> · I want to import the files myself</summary>

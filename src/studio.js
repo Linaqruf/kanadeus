@@ -213,7 +213,7 @@ function setup() {
     if (label) item.append(tag('strong', label), after)
     steps.append(item)
   }
-  add('Add your PNG and direction. Choose ', 'Prepare brief', '.')
+  add('Add your illustration and direction. Choose ', 'Prepare brief', '.')
   if (desk) {
     add('In your agent, open the folder shown in the brief.')
     add('Choose ', 'Copy request', '. Paste it into the agent chat.')
@@ -237,7 +237,7 @@ $('setup').onclick = setup
 $('expectations').onclick = () =>
   modal(
     'Before you commission',
-    guideLine('Redraw', 'Your agent paints new layers from your PNG. Lines and details can change. Match illustration keeps the full frame.'),
+    guideLine('Redraw', 'Your agent paints new layers from your illustration. Lines and details can change. Match illustration keeps the full frame.'),
     guideLine('Keep pixels', 'This experimental option keeps visible pixels and fills hidden areas. Check for gaps on turns.'),
     guideLine('Movement', 'Try a glance or blink first. New poses can require extra drawings.'),
     guideLine('Export', 'This beta makes Iki rigs. It cannot export Cubism or VTube Studio models.'),
@@ -258,7 +258,7 @@ $('guide').onclick = () =>
     guideLine('Finish', 'Choose Accept & finish on the rig you want to keep. Export your project or start a new commission.'),
     desk
       ? 'Stop waiting withdraws the request here. Stop your agent in chat too.'
-      : 'Use Import take for a .layers.json drawing, a PNG or an .iki rig.',
+      : 'Use Import take for a .layers.json drawing, a flat picture or an .iki rig.',
     action('Setup guide', setup, 'link'),
     ...(lesson ? [action('Replay Kanade’s lesson', () => {
       $('modal').close()
@@ -380,7 +380,7 @@ document.ondragleave = (e) => {
 const receiveFile = safe((files) => {
   if (job.accepted || samples.active()) throw Error('Return to review before importing a take.')
   if (isReview()) return importTakes(files)
-  if (files.length !== 1) throw Error('Choose one PNG to start your commission.')
+  if (files.length !== 1) throw Error('Choose one illustration to start your commission.')
   return upload(files[0])
 })
 document.ondrop = (e) => {
@@ -875,8 +875,8 @@ async function importTakes(files) {
   const s = step()
   if (job.order?.specialists && s.role === 'motionReview')
     throw Error('Review the selected performance. Return it with notes to request a new one.')
-  if (files.some(file => !/\.(?:png|iki|layers\.json)$/i.test(file.name)))
-    throw Error('Import the artist’s .layers.json drawing or .iki rig. You can also review a flat PNG.')
+  if (files.some(file => !/\.(?:png|jpe?g|webp|avif|iki|layers\.json)$/i.test(file.name)))
+    throw Error('Import the artist’s .layers.json drawing or .iki rig. You can also review a flat PNG, JPEG, WebP or AVIF.')
   const kind = file => /\.iki$/i.test(file.name) ? 'rig' : 'drawing'
   if (s && files.length > 1) throw Error('Import one file for the current stage.')
   if (new Set(files.map(kind)).size !== files.length)
