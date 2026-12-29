@@ -1,4 +1,5 @@
 {
+  "live": "node tools/live.mjs",
   "handoff": "node tools/handoff.mjs",
   "cutout": "node tools/cutout.mjs",
   "build": "node tools/bundle.mjs",

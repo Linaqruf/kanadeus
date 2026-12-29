@@ -144,6 +144,12 @@ To use your own file in the last command, write a local module that exports `pai
 
 Each build writes index.html, an .iki model with an embedded PNG, atlas.png and inspection.json. Drawing runs also export the registered layers. Existing takes are protected. To rebuild **only** a take's HTML player after editing the viewer, use `npm run build -- take-01`.
 
+### Follow a face with the camera
+
+`npm run live -- take-01` opens a take in a local player with a **Follow my face** button. The character mirrors head, eyes, brows and mouth, and its springs react. Without a face it returns to idle. Look straight ahead for a moment at the start, or choose **Center** later.
+
+This needs the MediaPipe face tracker by Google (Apache 2.0, about 18 MB). It isn't part of the kit. `npm run live -- --setup` downloads two files, checks them against fixed checksums and saves them in `tracker`. The camera picture stays in the page. The tracker tries to report usage to Google, and the player blocks every connection to another computer. The `index.html` of a take has no camera button and stays offline.
+
 ## Sharing your work
 
 Kanadeus claims no rights to your artwork, rig data or animation. Check the permissions for your reference and any assets you include. If you share the tools, keep the software notices in `LICENSE`, `NOTICE` and `IKI-LICENSE.txt` with them. The exported HTML players carry the notices in their source.

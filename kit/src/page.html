@@ -71,6 +71,9 @@
         align-items: center;
         gap: 9px;
       }
+      #live[hidden] {
+        display: none;
+      }
       header {
         justify-content: space-between;
         padding: 20px 0;
@@ -451,6 +454,10 @@
           <select id="emotion" aria-label="Expression"></select
           ><select id="motion" aria-label="Gesture"></select>
         </div>
+        <div class="actions" id="live" hidden>
+          <button id="follow">Follow my face</button
+          ><button id="center" title="Look straight ahead and use this as the resting pose" hidden>Center</button>
+        </div>
         <fieldset id="sliders" aria-label="Inspect controls"></fieldset>
         <details id="details" hidden>
           <summary>Accessory movement</summary>
@@ -483,8 +490,8 @@
             Refresh to return to the original.
           </p>
           <p>
-            The rehearsal combines scripted controls with model physics on unkeyed accessories. There is
-            no camera or audio input. Move a slider to leave playback and inspect a pose. Save pose gives
+            The rehearsal combines scripted controls with model physics on unkeyed accessories. It
+            uses no camera or audio. Move a slider to leave playback and inspect a pose. Save pose gives
             you a transparent PNG. Review strip saves five poses for comparison without changing your
             take.
           </p>

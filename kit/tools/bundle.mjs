@@ -5,7 +5,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 const repo = fileURLToPath(new URL('../', import.meta.url))
-export async function pack(dir, modelText, title) {
+// A policy turns the offline page into the live one, which may load the face tracker from its own server.
+export async function page(dir, modelText, title, policy) {
   const { outputFiles } = await build({
     entryPoints: [path.join(repo, 'src/web.js')],
     bundle: true,
@@ -16,14 +17,15 @@ export async function pack(dir, modelText, title) {
     minify: true,
     legalComments: 'inline',
   })
-  const html = fs.readFileSync(path.join(repo, 'src/page.html'), 'utf8')
+  let html = fs.readFileSync(path.join(repo, 'src/page.html'), 'utf8')
+  if (policy) html = html.replace(/(http-equiv="Content-Security-Policy"\s+content=")[^"]*/, (_, start) => start + policy)
   const file = path.join(dir, 'finish.json')
   const links = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')).links ?? []) : []
   poseLinks(JSON.parse(modelText), links)
   const js =
-    'const initial=' + JSON.stringify({ title, data: modelText, links }) + ';\n' + outputFiles[0].text
+    'const initial=' + JSON.stringify({ title, data: modelText, links, live: policy ? true : undefined }) + ';\n' + outputFiles[0].text
   const copyright = fs.readFileSync(path.join(repo, 'node_modules/@ikijs/engine/LICENSE'), 'utf8')
-  const final =
+  return (
     html.replace(
       '<!--viewer-->',
       () => '<script>' + js.replace(/<\\?\/script/gi, '<\\/script') + '</script>'
@@ -31,7 +33,10 @@ export async function pack(dir, modelText, title) {
     '\n<!-- Iki engine, editor and format\n' +
     copyright +
     '\n-->'
-  fs.writeFileSync(path.join(dir, 'index.html'), final)
+  )
+}
+export async function pack(dir, modelText, title) {
+  fs.writeFileSync(path.join(dir, 'index.html'), await page(dir, modelText, title))
 }
 if (started(import.meta.url)) {
   const folder = process.argv[2] || 'out'

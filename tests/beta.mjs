@@ -1,6 +1,7 @@
 // Point at a freshly extracted beta. Keep all user data outside the release.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { checkFollow } from './follow.mjs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
@@ -148,12 +149,14 @@ const channel = process.argv[3] || 'chrome'
 assert.ok(['chrome', 'msedge'].includes(channel), 'Choose chrome or msedge')
 // The kit's review tools read the same variable. An explicit channel wins.
 const executablePath = !process.argv[3] && process.env.KANADEUS_BROWSER
-const browser = await chromium.launch({
+const launch = {
   ...(executablePath ? { executablePath } : { channel }),
   headless: true,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-})
+}
+const browser = await chromium.launch(launch)
 console.log(executablePath || channel, browser.version())
+await checkFollow(offline, library, launch)
 const errors = []
 let server
 const art = createCanvas(512, 640)
