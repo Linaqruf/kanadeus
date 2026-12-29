@@ -253,6 +253,7 @@ $('guide').onclick = () =>
     desk
       ? guideLine('Library', 'Resume a project or choose a PNG. Each project has its own work folder.')
       : guideLine('Your project', 'Choose a PNG. Use Save project file to move your review to another device.'),
+    ...(desk ? [guideLine('While you wait', 'The tab title changes when the agent delivers or stops. Choose Notify me on the desk for a desktop notification.')] : []),
     guideLine('Review', 'Artist self-review covers the drawing and rig in one request. Choose Check with me to approve the drawing first.'),
     ...(desk ? [guideLine('Artist previews', 'Select a detail to look closer. Pick an earlier preview to pause updates on the canvas. Follow latest returns to live progress. The PC library keeps these previews when you export.')] : []),
     guideLine('Compare', 'Choose Split. Drag the divider to compare the take with the original. With Side by side, choose an earlier take on the left to play both in sync.'),
