@@ -161,9 +161,9 @@ export const calibrate = (model) => {
   await studio.keyboard.press('Escape')
   await add('shaded')
   const button = studio.getByRole('button', { name: 'Hair shade' })
-  const at = async (seconds) => {
+  const at = async (seconds, side = '#live') => {
     await studio.fill('#scrub', String(seconds))
-    const image = await loadImage(await studio.locator('#live').screenshot()),
+    const image = await loadImage(await studio.locator(side).screenshot()),
       g = createCanvas(image.width, image.height).getContext('2d')
     g.drawImage(image, 0, 0)
     return g.getImageData(0, 0, image.width, image.height).data
@@ -193,5 +193,29 @@ export const calibrate = (model) => {
   await studio.selectOption('#take', { label: 'Rig 1 · shaded.iki' })
   await studio.waitForFunction(() => document.querySelector('#sceneTitle').textContent === 'shaded.iki')
   assert.equal(compare(on.get(moment), await at(moment)).length, 0, 'The studio must bring the shadow back')
+
+  // Side by side, the switch holds for both rigs, also when only the left one has a shade.
+  await studio.selectOption('#take', { label: 'Rig 2 · plain.iki' })
+  await studio.waitForFunction(() => document.querySelector('#sceneTitle').textContent === 'plain.iki')
+  assert.ok(await button.isHidden())
+  const beside = async (label) => {
+    await studio.selectOption('#peerTake', { label })
+    if (label !== 'Original')
+      await studio.waitForFunction(() => !document.querySelector('#peerLive').hidden && !document.querySelector('#peerLive').style.visibility)
+  }
+  await studio.click('#pair')
+  await beside('Rig 1 · shaded.iki')
+  assert.ok(await button.isVisible(), 'The rig on the left has a shade')
+  const left = await at(moment, '#peerLive')
+  await button.click()
+  const bare = await at(moment, '#peerLive')
+  assert.ok(compare(left, bare).length > 20, 'The switch has to reach the rig on the left')
+  await beside('Original')
+  assert.ok(await button.isHidden(), 'Neither side has a shade now')
+  await beside('Rig 1 · shaded.iki')
+  assert.equal(compare(bare, await at(moment, '#peerLive')).length, 0, 'The choice holds for a rig that opens on the left')
+  await button.click()
+  assert.equal(compare(left, await at(moment, '#peerLive')).length, 0)
+  await studio.click('#pair')
   console.log('PASS · the fringe casts a shadow in a turn, never at rest, and the client can turn it off')
 }
