@@ -15,6 +15,8 @@ const full = (type, flags, ...parts) => box(type, u32(flags), ...parts)
 const primaries = { bt709: 1, bt470bg: 5, smpte170m: 6 }
 const transfers = { bt709: 1, smpte170m: 6, 'iec61966-2-1': 13 }
 const matrices = { bt709: 1, bt470bg: 5, smpte170m: 6 }
+// Level 4.1 ends at 2228224 samples per picture. A large square needs level 5.
+export const vp9Level = ({ width, height }) => (width * height > 2228224 ? 50 : 41)
 function picture({ width, height, avcC, colorSpace }) {
   const unknown = 2
   const color = [
@@ -25,8 +27,8 @@ function picture({ width, height, avcC, colorSpace }) {
   const range = colorSpace?.fullRange ? 1 : 0
   const format = avcC
     ? box('avcC', Array.from(avcC))
-    : // Profile 0, level 4.1, 8 bits, 4:2:0
-      full('vpcC', 0x1000000, [0, 41, (8 << 4) | (1 << 1) | range, ...color], u16(0))
+    : // Profile 0, 8 bits, 4:2:0
+      full('vpcC', 0x1000000, [0, vp9Level({ width, height }), (8 << 4) | (1 << 1) | range, ...color], u16(0))
   return box(avcC ? 'avc1' : 'vp09', zeros(6), u16(1), zeros(16), u16(width), u16(height), u32(0x480000), u32(0x480000),
     zeros(4), u16(1), zeros(32), u16(24), u16(0xffff), format,
     box('colr', ascii('nclx'), color.flatMap(u16), [range << 7]))
