@@ -27,7 +27,7 @@ Set `artwork` to `"cutout"` in commission.json. Place `reference.png` in the kit
 - For an opaque source, include `"background":"paper.png"` at the top level when needed. Put unassigned background pixels there exactly as supplied. The background stays out of the character rig. Never use it to hide missing character parts. A partly transparent character edge must have transparent paper beneath it. An opaque image with baked-in edge colors can retain a fringe on another backdrop. Inspect it on light and dark.
 - Use unique IDs and roles. The role defaults to the ID. Use letters, digits, underscores and hyphens for names. PNG paths are relative to the stack folder, with forward slashes.
 - Each entry accepts `mask` or `visible`, plus optional `hidden`. A wholly occluded layer may have only `hidden`. An optional `file` supplies a combined PNG that must agree with the split. Blank layers fail.
-- For an extra expression surface use `alternate` alone as the PNG path. Supported roles are `mouth_inner`, `mouth_teeth`, `mouth_tongue`, `lip_lower`, `blush_L` and `blush_R`. Follow the mouth grouping in the layer contract. Alternates are excluded from the painting check. Inspect their actual visibility in the export.
+- For an extra expression surface use `alternate` alone as the PNG path. Supported roles are `mouth_inner`, `mouth_teeth`, `mouth_tongue`, `lip_lower`, `blush_L` and `blush_R`, and `forearm_pose_L` and `forearm_pose_R` for [a hand the picture hides](#a-hand-the-picture-hides). Follow the mouth grouping in the layer contract. Alternates are excluded from the painting check. Inspect their actual visibility in the export.
 
 ## Verify, fit and review
 
@@ -42,3 +42,33 @@ npm run review -- take-01 check-01 --reference reference.png --painting take-01/
 The first command writes `painting.png` for the neutral character, `flattened.png` with its background restored and `cutout.json` with pixel counts and hashes. The check covers every visible RGBA sample at native resolution. It ignores RGB under zero alpha. A wrong color, missing pixel, double owner or exposed fill stops the build. The rig command repeats this check, assembles editable layers and writes a player and Iki model. A trusted optional fitting module can follow the output folder, as in `npm run rig -- --cutout parts-01 take-02 fit.mjs`. Use it for `follow` and `calibrate` only.
 
 **Review the actual rig separately.** Matching hashes prove the layered reconstruction. They cannot guarantee the artist chose good cuts, the right background or correct neutral visibility in the player. Open the saved model, compare the exported rest against the painting and inspect turns, blinks, mouth openings, weight shifts and spring settling. Look for bright seams, floating ink and duplicates. Repair mask ownership, hidden coverage or the rig where the error starts. Keep previous proofs. Use `--previous check-01` on a new review for a matched comparison.
+
+## Arms beside the body
+
+Look whose outline runs between arm and torso. In most standing poses the chest, waist or hip covers the inner side of a hanging arm. Then the visible edge of the arm is really the outline of the body.
+
+1. List `arm_L` and `arm_R` **below** `body`. The builder keeps the arms behind it and brings a forearm to the front as soon as its elbow bends. Parts that cover an arm and are listed above it, such as a side lock of hair, stay over it. If an arm would have to pass the body and stay behind such a part at once, the build stops and names the layers. List them in another order.
+2. Paint the hidden inner side of each arm up to its full width, with its own outline and the tone of the visible skin or sleeve beside it. Let that outline end well above the armpit, so a raised arm shows no open corner.
+3. Give the arm the round cap of the shoulder and cut toward the armpit, along a drawn fold if there is one. A shoulder left on the body stays behind as a stub when the arm rises.
+4. Give the dark outline between both to the body, including its soft edge. Leftover samples show up as a dotted line inside the raised arm.
+5. Continue hair or a braid that hangs behind the arm.
+6. Look for a shadow that the chest casts on the upper arm. It stays there when the arm rises. **Keep pixels** can't remove it, so agree on small arm movements or offer a redraw of the arms.
+
+Check each shoulder enlarged at 10°, 20° and the full 32° on a colored background, then with a bent elbow. A small full view hides all of these faults.
+
+## A hand the picture hides
+
+A hand behind the back or in a pocket is not in the picture. No tool can recover it. To show it, someone has to draw it, and the client should know that this part is new.
+
+1. **Ask before drawing.** Name what is missing and what it is needed for. Ask for a second picture or a reference with the same hand. Without one, take size, skin, nails, glove and cuff from the visible hand and mirror them. Show the drawing for approval before you rig it.
+2. **Keep the resting picture.** Paint `arm_R` as usual: the visible upper arm from the source, the covered rest as hidden paint. List it below `body`.
+3. **Draw the second view.** Paint a raised forearm with its hand on the same canvas, as `forearm_pose_R`. It points up from the elbow. Center its lower end on the elbow of `arm_R` and give it the same width there. The builder prints both positions if they don't meet. Match line width, light and colors of the visible arm.
+4. **Add it as an alternate.** List it after the hair, so the hand passes in front of the face:
+
+   ```json
+   { "id": "forearm_pose_R", "alternate": "forearm-pose-R.png" }
+   ```
+
+5. **Check the switch.** **Show right hand** on the take page brings it out. Look at 0, 0.5 and 1. Halfway both forearms are partly transparent, so let a scene pass that point quickly or while the hand is behind the body.
+
+The resting picture stays exact, because the second view is hidden there. This covers a raised hand, for example to wave or point. A hand on the hip, crossed arms or a turned body are other drawings. Offer a second picture as its own take for those.

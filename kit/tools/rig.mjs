@@ -87,12 +87,89 @@ if (
   const model = JSON.parse(base)
   if (keep) {
     const stack = new Map(checkedStack.report.layers.map(({ role }, i) => [role, i]))
-    const z = (p) => stack.get(p.id.replace(/^lash_(closed|smile)_/, 'lash_'))
+    // The rig splits a painted arm into an elbow cap, a forearm and an upper arm.
+    const roleOf = (p) =>
+      p.id.replace(/^lash_(closed|smile)_/, 'lash_').replace(/^(elbow|forearm)_(?=[LR]$)/, 'arm_')
+    const z = (p) => stack.get(roleOf(p))
     if (model.parts.some((p) => z(p) === undefined))
       throw Error('Cannot resolve cutout order for generated rig parts.')
-    model.parts.sort((a, b) => z(a) - z(b)).forEach((p, i) => (p.order = i))
+    // Arms listed below the body stay hidden behind it. A forearm comes to the front as soon as
+    // its elbow bends, while the two hardly overlap.
+    const isTorso = (p) => p.mesh && /^(body|(leg|shoe)_[LR])$|_body__/.test(p.id),
+      isArm = (p) => /^(elbow|forearm|arm)_[LR]$/.test(p.id),
+      torso = model.parts.filter(isTorso),
+      behind = new Set(),
+      lift = new Map()
+    for (const p of model.parts) {
+      const [, joint, side] = p.id.match(/^(elbow|forearm|arm)_([LR])$/) ?? []
+      const by = joint ? torso.filter((q) => z(q) > z(p)).map((q) => q.id) : []
+      if (!by.length) continue
+      behind.add(p)
+      const stops = [{ value: 0, amount: 1 }]
+      if (joint !== 'arm') stops.push({ value: 4, amount: 0 })
+      p.occlusion = { by, parameter: 'ParamElbow' + side, stops }
+    }
+    // Lift an arm only past the torso parts that stand in its way. A part listed over the arm that
+    // covers it (a side lock of hair) has to stay over it, so the arm may not pass that one.
+    const { width: w, height: h } = checkedStack.report,
+      sheet = createCanvas(w, h).getContext('2d'),
+      alpha = async (role) => {
+        sheet.clearRect(0, 0, w, h)
+        sheet.drawImage(await loadImage(painted.get(role + '.png')), 0, 0)
+        return sheet.getImageData(0, 0, w, h).data
+      }
+    for (const arm of new Set([...behind].map(roleOf))) {
+      const mine = await alpha(arm),
+        over = model.parts.filter((q) => !isArm(q) && z(q) > stack.get(arm)),
+        covers = new Set()
+      for (const role of new Set(over.map(roleOf))) {
+        const theirs = await alpha(role)
+        for (let i = 3; i < mine.length; i += 4)
+          if (mine[i] && theirs[i]) {
+            covers.add(role)
+            break
+          }
+      }
+      const stays = over.filter((q) => covers.has(roleOf(q)) && !isTorso(q)),
+        limit = Math.min(...stays.map(z)),
+        stuck = over.find((q) => covers.has(roleOf(q)) && isTorso(q) && z(q) > limit)
+      if (stuck) {
+        const above = stays.find((q) => z(q) === limit).id
+        throw Error(
+          `Cannot resolve cutout order: ${arm} has to stay behind ${above}, which covers it, and in front of ${stuck.id}, which is listed above ${above}. Change the listing of one of them.`
+        )
+      }
+      const low = torso.filter((q) => z(q) > stack.get(arm) && z(q) < limit)
+      if (low.length) lift.set(arm, Math.max(...low.map(z)))
+    }
+    const depth = (p) => (lift.has(roleOf(p)) ? lift.get(roleOf(p)) + z(p) / 1000 : z(p))
+    model.parts.sort((a, b) => depth(a) - depth(b)).forEach((p, i) => (p.order = i))
     const { layers, ...proof } = checkedStack.report
     report.cutout = { ...proof, layers: layers.length }
+  }
+  // A second forearm hangs from the elbow. Name a drawing whose lower end sits beside it.
+  for (const side of ['R', 'L']) {
+    const joint = model.deformers.find((d) => d.id === 'armPoseDeformer_' + side),
+      bytes = painted.get(`forearm_pose_${side}.png`)
+    if (!joint || !bytes) continue
+    const image = await loadImage(bytes),
+      g = createCanvas(image.width, image.height).getContext('2d')
+    g.drawImage(image, 0, 0)
+    const { data: px } = g.getImageData(0, 0, image.width, image.height),
+      row = []
+    for (let y = image.height - 1; y >= 0 && !row.length; y--)
+      for (let x = 0; x < image.width; x++) if (px[(y * image.width + x) * 4 + 3] > 127) row.push([x, y])
+    if (!row.length) continue
+    const elbow = [joint.pivot.x + image.width / 2, image.height / 2 - joint.pivot.y].map(Math.round),
+      // Both coordinates are edges, as the elbow is: the lower edge of the last opaque row is y + 1.
+      end = [Math.round((row[0][0] + row.at(-1)[0] + 1) / 2), row[0][1] + 1],
+      arm = model.parts.find((p) => p.id === 'arm_' + side)
+    // The elbow is rounded from the pivot and a drawn end is soft over a pixel or two, so an end
+    // that stops 3 pixels short still meets it.
+    if (Math.abs(end[0] - elbow[0]) <= arm.width * 0.15 && end[1] >= elbow[1] - 3 && end[1] - elbow[1] <= arm.width) continue
+    const note = `forearm_pose_${side} ends at ${end}, but the elbow of arm_${side} is at ${elbow}. Center its lower end there.`
+    ;(report.notes ??= []).push(note)
+    console.log(note)
   }
   if (program?.follow !== undefined) {
     linkBends(model, program.follow)

@@ -159,6 +159,8 @@ function controls() {
     ['Mouth', 'MouthOpenY'],
     ['Smile', 'MouthForm'],
     ['Stance', 'Stance'],
+    ['Show right hand', 'ArmPoseR'],
+    ['Show left hand', 'ArmPoseL'],
     ...extra,
   ]) {
     const ids = keys.map((k) => 'Param' + k).filter((k) => parameters.has(k))

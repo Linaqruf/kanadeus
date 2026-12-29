@@ -7,6 +7,7 @@ import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import { checkStorage } from './storage.mjs'
+import { checkHiddenHand } from './hands.mjs'
 import { configuredPort } from '../local/server.mjs'
 import { checkPace } from './pace.mjs'
 import { checkNotice } from './notice.mjs'
@@ -16,6 +17,7 @@ import { checkCompare } from './compare.mjs'
 import { chromium } from 'playwright-core'
 import { checkNotes } from './notes.mjs'
 import { createCanvas } from '@napi-rs/canvas'
+import { checkCutoutArms } from './arms.mjs'
 import { checkVideo } from './video.mjs'
 const root = path.resolve(process.argv[2] || (process.platform === 'linux' ? 'dist/linux' : 'dist/windows'))
 const notices = ['LICENSE', 'NOTICE', 'IKI-LICENSE.txt']
@@ -927,6 +929,7 @@ try {
   console.log('PASS · repeat launch returns to the same installation and refuses a different library')
   const mobile = await open(local.url, 375, 812)
   await visit(mobile, true)
+  await checkCutoutArms(offline, library)
   await mobile.close()
   const client = await open(local.url, 1366, 768)
   await client.waitForSelector('#modal[open] .shelf')
@@ -1078,6 +1081,7 @@ try {
   )
   await checkNotes(await open(url('Studio.html'), 1366, 768), png)
   await checkFork(client, readJSON)
+  await checkHiddenHand(browser, offline, library)
   await checkVideo(await open(url('Studio.html'), 1366, 768), png)
   await checkConflict(local.url)
   await checkReach(await open(url('Studio.html'), 1366, 768), png)

@@ -51,21 +51,21 @@ export function cutout(root, reference = 'reference.png') {
       throw Error('Expected a unique layer id and rig role for ' + id)
     ids.add(id)
     roles.add(role.toLowerCase())
-    // Expression surfaces appear via rig controls, never in the stacked neutral.
+    // Expression surfaces and a second forearm appear via rig controls, never in the stacked neutral.
     if (alternate) {
       if (
         visible ||
         mask ||
         hidden ||
         file ||
-        !/^(mouth_(inner|teeth|tongue)|lip_lower|blush_[LR])$/.test(role)
+        !/^(mouth_(inner|teeth|tongue)|lip_lower|blush_[LR]|forearm_pose_[LR])$/.test(role)
       )
-        throw Error('Use alternate only for a separate mouth or blush surface.')
+        throw Error('Use alternate only for a separate mouth, blush or forearm_pose surface.')
       const raw = local(root, alternate),
         pixels = decode(raw, w, h)
       let count = 0
       for (const sample of pixels) if (sample >>> 24) count++
-      if (!count) throw Error('Empty expression surface ' + id)
+      if (!count) throw Error('Empty alternate surface ' + id)
       counts.push({ id, role, original: 0, added: 0, alternate: count })
       alternates++
       images.set(role + '.png', raw)
