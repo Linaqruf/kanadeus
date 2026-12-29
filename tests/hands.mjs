@@ -54,10 +54,18 @@ export async function checkHiddenHand(browser, kit, folder) {
   paint('reference.png', stack)
   await build('plain')
   const beside = await build('beside', [20, 200, 30, 100])
-  const [, x, y] = beside.stdout.match(/forearm_pose_R ends at 35,299, but the elbow of arm_R is at (\d+),(\d+)/) ?? []
+  const [, x, y] = beside.stdout.match(/forearm_pose_R ends at 35,300, but the elbow of arm_R is at (\d+),(\d+)/) ?? []
   assert.ok(x, 'Name a forearm beside the elbow: ' + beside.stdout)
   const fitting = await build('hand', [x - 20, y - 90, 40, 100])
   assert.ok(!fitting.stdout.includes('forearm_pose_R ends'), 'A forearm on the elbow needs no note')
+  // A drawing whose lower edge is exactly the elbow, or a pixel or two off it, is on it.
+  for (const gap of [0, 2]) {
+    const edge = await build('edge' + gap, [x - 20, y - 100 - gap, 40, 100])
+    assert.ok(!edge.stdout.includes('forearm_pose_R ends'), `A forearm ending ${gap} above the elbow needs no note: ` + edge.stdout)
+  }
+  // One that really stops short still gets the note, with the true lower edge.
+  const short = await build('short', [x - 20, y - 110, 40, 100])
+  assert.ok(short.stdout.includes(`forearm_pose_R ends at ${x},${y - 10}, but`), 'Name a forearm that stops short: ' + short.stdout)
   await assert.rejects(build('wrong', [20, 200, 30, 100], { id: 'hat', alternate: 'pose.png' }), /Use alternate only/)
 
   const p = await browser.newPage({ viewport: { width: 1200, height: 900 }, acceptDownloads: true })

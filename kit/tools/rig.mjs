@@ -161,9 +161,12 @@ if (
       for (let x = 0; x < image.width; x++) if (px[(y * image.width + x) * 4 + 3] > 127) row.push([x, y])
     if (!row.length) continue
     const elbow = [joint.pivot.x + image.width / 2, image.height / 2 - joint.pivot.y].map(Math.round),
-      end = [Math.round((row[0][0] + row.at(-1)[0]) / 2), row[0][1]],
+      // Both coordinates are edges, as the elbow is: the lower edge of the last opaque row is y + 1.
+      end = [Math.round((row[0][0] + row.at(-1)[0] + 1) / 2), row[0][1] + 1],
       arm = model.parts.find((p) => p.id === 'arm_' + side)
-    if (Math.abs(end[0] - elbow[0]) <= arm.width * 0.15 && end[1] >= elbow[1] && end[1] - elbow[1] <= arm.width) continue
+    // The elbow is rounded from the pivot and a drawn end is soft over a pixel or two, so an end
+    // that stops 3 pixels short still meets it.
+    if (Math.abs(end[0] - elbow[0]) <= arm.width * 0.15 && end[1] >= elbow[1] - 3 && end[1] - elbow[1] <= arm.width) continue
     const note = `forearm_pose_${side} ends at ${end}, but the elbow of arm_${side} is at ${elbow}. Center its lower end there.`
     ;(report.notes ??= []).push(note)
     console.log(note)
