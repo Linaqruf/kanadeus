@@ -8,6 +8,7 @@ import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 import { physicsCheck } from '../src/dynamics.js'
 import { checkInk } from './ink-check.mjs'
+import { checkLines, lineFlags } from './line-check.mjs'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 
 const { positionals: args, values: opts } = parseArgs({
@@ -308,6 +309,10 @@ report.ink = checkInk(
   inkBoxes.map(([label, box]) => [label, region(box)]),
   sheet
 )
+if (painting) {
+  report.lines = checkLines(parsed, painting, pictures.rest, sheet)
+  report.flags.push(...lineFlags(report.lines))
+}
 if (previous?.ink) {
   report.ink.sameRig = previous.ink.performance
     ? previous.ink.performance === report.ink.performance

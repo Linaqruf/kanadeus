@@ -60,7 +60,7 @@ Run `npm run review -- take-01 check-01 --reference reference.png --painting pai
 
 Open the actual numbered sheets with your image viewer. Use the full frames for fine details. The renderer opens the saved model independently. A passing report cannot judge likeness.
 
-- **00** Switch between reference, layered painting and exported neutral at the same scale. Attribute mismatches to the drawing or to rig assembly before changing either.
+- **00** Switch between reference, layered painting and exported neutral at the same scale. On 00-lines, follow every red or orange stroke to its layer. Attribute mismatches to the drawing or to rig assembly before changing either.
 - **01–03** Compare opposing turns and intermediate blinks and syllables. Watch the far eye, jaw, ear, fringe, neck shadow, lashes and lip corners. Preserve volume and avoid sliding the whole face sideways. Look at the separate hair and body inputs.
 - **04, 06, 07** Inspect the rehearsal, isolated change maps and fastest frames. Check where the roots attach, whether a sleeve grabs the jacket, whether a cuff clips a hand, and whether glints stay on the eye. Inspect combined turns with expression and speech. Check any custom gesture separately.
 - **08** Compare the same turn, reversal and stop with and without physics. Trace which moving input drives each loose piece. Check delay, settling, clipping, frozen channels and unintended motion. Distinguish actual spring output from scripted poses. Verify the neutral return.

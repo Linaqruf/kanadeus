@@ -38,6 +38,7 @@
   "tools/inspection.mjs",
   "tools/layers.mjs",
   "tools/limbs.mjs",
+  "tools/line-check.mjs",
   "tools/pass-check.mjs",
   "tools/pass.mjs",
   "tools/performance.mjs",

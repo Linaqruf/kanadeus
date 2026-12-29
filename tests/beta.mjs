@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
+import { checkPaintedLines } from './lines.mjs'
 import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import { checkStorage } from './storage.mjs'
@@ -111,6 +112,7 @@ if (process.platform === 'win32' && !linux) {
   assert.match(cmd.stdout, /Install Node.js 24/)
 }
 // Put a stand-in first on the PATH, such as an older Node.js or a browser.
+await checkPaintedLines(offline, library)
 const runLauncher = (command, body, env = {}) => {
   const bin = fs.mkdtempSync(path.join(library, 'bin-'))
   fs.writeFileSync(path.join(bin, command), '#!/bin/sh\n' + body + '\n', { mode: 0o755 })
