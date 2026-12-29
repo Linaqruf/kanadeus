@@ -131,6 +131,13 @@ export async function checkSplit(kit, folder) {
   assert.notEqual(outside.status, 0)
   assert.match(outside.stderr, /Choose an area x,y,width,height inside 360 × 360/)
   assert.ok(!fs.existsSync(path.join(cwd, 'no.png')))
+  // The command also starts from a linked folder. Creating links on Windows needs special rights.
+  if (process.platform !== 'win32') {
+    fs.symlinkSync(tools, path.join(cwd, 'linked'))
+    const linked = spawnSync(process.execPath, ['linked/split.mjs', '--grid', 'linked.png'], { cwd, encoding: 'utf8' })
+    assert.equal(linked.status, 0, linked.stderr)
+    assert.ok(fs.existsSync(path.join(cwd, 'linked.png')), 'A linked folder must not turn the command into a no-op')
+  }
   await checkLine(folder)
   console.log('PASS · one flat picture becomes an exact stack with clean edges, hidden paint and readable grid views')
 }

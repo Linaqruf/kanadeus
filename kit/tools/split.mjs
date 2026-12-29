@@ -4,10 +4,10 @@
 // continues each part below the ones in front of it.
 import fs from 'node:fs'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { createCanvas, Path2D } from '@napi-rs/canvas'
 import { checkBudget, checkSize, pngSize } from '../src/rig.js'
 import { decode, encode } from './pixels.mjs'
+import { started } from './entry.mjs'
 
 const unknown = 255
 
@@ -763,7 +763,7 @@ export function saveSplit(source, plan, out) {
   fs.writeFileSync(path.join(out, 'check.png'), sheet(ref, w, h, result))
   return result
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (started(import.meta.url)) {
   const [file, out, area] = process.argv.slice(2)
   if (!file || !out)
     throw Error('Use npm run split -- shapes.json parts-01, or --grid view.png [x,y,width,height]')
