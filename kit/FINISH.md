@@ -250,3 +250,20 @@ On **27-joins**, each three-row block shows the nine everyday poses in the cente
 Classify by what is visible. If the cuff lifts, complete the hidden skin. If the hand turns over, new fingers appear or a grip requires contact, retain the working base and open a separate request. Use a supplied guide or, with permission, use the imagegen skill to study only the changed region. Include the old silhouette and the intended one in the mask, with joint and shadow margins. Keep the face, shoulder, cuff, camera and lighting registered. Check thumb side, finger count, knuckle perspective and contact order before approving the guide. Without a suitable guide keep this view pending.
 
 Redraw approved new surfaces on editable layers and preserve the original control IDs. For binary alternate artwork in the Kanadeus rehearsal, use one ParamSwap_ selector per mutually exclusive pair with opposite opacity bindings and values 0 or 1. Provide matching silhouettes and a guided intermediate pose where needed. Check every transition at 60 and 120 Hz against pale and dark backgrounds for opaque wrists, smooth contours and stable cuffs. Check contact and release in the hair or fabric. Verify other players separately. With the extension off, the base poses must still match.
+
+### Several outfits on one character
+
+One rig can wear several outfits. Pose, controls and springs stay the same, only the clothes change. This step is experimental.
+
+1. Build the first outfit as a normal take. Use `body`, `arm_L`, `arm_R`, both legs and the shoes, so the clothes can follow the joints.
+2. Build the second outfit as its own take on the same canvas, with the same head layers and the same set of roles. Register its shoulders, elbows, wrists, hips and ankles to the first one. Move each sleeve or trouser leg with its limb. One scale for the whole outfit rarely fits. An accessory such as a ribbon may be on the first outfit alone.
+3. Join them with `npm run outfit -- take-01 take-02 take-both Sweater`. Repeat it with `take-both` as the first take to add a third outfit.
+
+- Paint each outfit complete, with the skin it leaves bare. The clothes of the other outfit are hidden, so a wide sweater or skirt keeps its own silhouette and nothing below has to fit into it.
+- Paint the hand with its sleeve. Continue the leg behind the skirt. Keep the outline of a leg or shoe in its own layer, because in `body` it moves with the hips and leaves the leg. Where the torso covers the inner side of an arm, paint that side to its full width with its own outline and keep the arm behind the body. Check each shoulder enlarged at 20° and 32° before joining.
+- Shade each arm along its inner side, from the armpit to the wrist. A shadow cast by the chest breaks off at shoulder and elbow once the arm rises.
+- Let both outlines run straight past the elbow. An outline that widens there turns into a corner on the bend.
+- Head and hair come from the first take. A hairstyle that belongs to an outfit is not switched.
+- Hips and torso also come from the first take, so the clothes stay with the neck. A long skirt leaves less room for a weight shift. Both outfits then use the smaller step.
+- The take page shows an **Outfit** choice. It holds in the idle, in the scene and after a reset. The studio shows the first outfit.
+- Review each outfit on its own before joining. Then compare both in the same poses, above all collar, cuffs and hips with raised arms.

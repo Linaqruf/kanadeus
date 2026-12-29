@@ -50,5 +50,6 @@
   "tools/settings.mjs",
   "tools/stack-proof.mjs",
   "tools/travel.mjs",
+  "tools/wardrobe.mjs",
   "tools/watch.mjs"
 ]

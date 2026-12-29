@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { checkOutfits } from './outfits.mjs'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -1080,6 +1081,7 @@ try {
   await checkFork(client, readJSON)
   await checkVideo(await open(url('Studio.html'), 1366, 768), png)
   await checkConflict(local.url)
+  await checkOutfits(browser, offline, library)
   await checkReach(await open(url('Studio.html'), 1366, 768), png)
   await checkJourney(local.url, painting, layers)
   await checkNotice(await open(local.url, 1366, 768), png)

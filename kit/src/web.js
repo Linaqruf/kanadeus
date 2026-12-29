@@ -159,6 +159,10 @@ function controls() {
     ['Mouth', 'MouthOpenY'],
     ['Smile', 'MouthForm'],
     ['Stance', 'Stance'],
+    ['Right arm', 'ArmR'],
+    ['Right elbow', 'ElbowR'],
+    ['Left arm', 'ArmL'],
+    ['Left elbow', 'ElbowL'],
     ...extra,
   ]) {
     const ids = keys.map((k) => 'Param' + k).filter((k) => parameters.has(k))
@@ -186,6 +190,23 @@ function controls() {
     $(ids[0].startsWith('ParamDetail_') ? 'detailControls' : 'sliders').append(row)
     sliders.push({ ids, input, out })
   }
+  const outfits = model.parameters.filter((p) => p.id.startsWith('ParamSwap_Outfit_'))
+  if (!outfits.length) return
+  const row = document.createElement('label'),
+    text = document.createElement('span'),
+    choice = document.createElement('select')
+  row.className = 'row'
+  text.textContent = 'Outfit'
+  choice.id = 'outfit'
+  choice.append(new Option('Original', ''), ...outfits.map((p) => new Option(p.name, p.id)))
+  choice.value = outfits.find((p) => p.default)?.id ?? ''
+  choice.onchange = () => {
+    // Clothes stay on. Every reset, the idle and the scene start from the default.
+    for (const p of outfits) player.setParameter(p.id, (p.default = p.id === choice.value ? 1 : 0))
+    draw()
+  }
+  row.append(text, choice)
+  $('sliders').append(row)
 }
 async function display(source, name) {
   const next = loadIkiModel(source)
