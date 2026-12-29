@@ -7,6 +7,8 @@ import { IkiMotion, IkiPlayer } from '@ikijs/engine'
 import { loadIkiModel } from '@ikijs/format'
 import { layerReader, pngSize } from './rig.js'
 import { poseAt, duration } from './acting.js'
+import { faceFollower } from './follow.js'
+import { openCamera } from './camera.js'
 
 const $ = (id) => document.getElementById(id)
 const view = $('view'),
@@ -67,7 +69,54 @@ function transition(next) {
   $('motion').value = ''
   $('emotion').value = ''
 }
-let settling
+let face, closeCamera
+// The idle never writes body, mouth and most other followed controls, so they are set here.
+function followFace(dt) {
+  face.step(dt)
+  for (const id of face.ids()) player.setParameter(id, face.apply(id, parameters.get(id).default))
+  if (!closeCamera && face.done()) face = undefined
+}
+function followStatus() {
+  const text = {
+    measuring: 'Look straight at the screen…',
+    following: 'Following your face',
+    lost: 'No face in the picture',
+  }[face.state()]
+  if (mode === 'idle' && !paused && $('status').textContent !== text) status(text)
+}
+function cameraButtons() {
+  $('follow').textContent = closeCamera ? 'Stop camera' : 'Follow my face'
+  $('center').hidden = !closeCamera
+}
+$('live').hidden = !initial.live
+$('follow').onclick = () => {
+  if (closeCamera) return closeCamera()
+  safely(async () => {
+    status('Starting the camera…')
+    const next = faceFollower((id) => parameters.get(id))
+    try {
+      closeCamera = await openCamera(
+        (matrix, scores) => {
+          next.see(matrix, scores)
+          followStatus()
+        },
+        (reason) => {
+          closeCamera = undefined
+          next.see(null)
+          cameraButtons()
+          status(reason || 'Camera off', !!reason)
+        }
+      )
+    } catch (e) {
+      throw Error(e.name === 'NotAllowedError' ? 'Allow the camera in your browser, then try again.' : 'No camera could be opened.')
+    }
+    idle()
+    face = next
+    cameraButtons()
+    status('Loading the face tracker…')
+  })
+}
+$('center').onclick = () => face?.center()
 function idle() {
   settling = undefined
   defaults()
@@ -75,7 +124,7 @@ function idle() {
   motion = new IkiMotion(
     model,
     (id) => player.getParameter(id),
-    (id, v) => player.setParameter(id, v)
+    (id, v) => player.setParameter(id, face ? face.apply(id, v) : v)
   )
   status('Idle · running locally')
 }
@@ -112,6 +161,7 @@ function tick(now) {
         settling = { pose, at: clock }
       } else seek(scene + dt / 1000)
     } else if (mode === 'idle') {
+      if (face) followFace(dt)
       motion.update(clock)
       if (settling) {
         const u = Math.min(1, (clock - settling.at) / 420),
