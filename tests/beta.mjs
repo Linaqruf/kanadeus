@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
+import { checkMoods } from './moods.mjs'
 import { checkRoots } from './roots.mjs'
 import { checkStorage } from './storage.mjs'
 import { configuredPort } from '../local/server.mjs'
@@ -151,6 +152,7 @@ const browser = await chromium.launch({
 })
 console.log(executablePath || channel, browser.version())
 const errors = []
+await checkMoods(offline, library, browser)
 let server
 const art = createCanvas(512, 640)
 const g = art.getContext('2d')

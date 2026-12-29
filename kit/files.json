@@ -11,6 +11,7 @@
   "skills/kanadeus/SKILL.md",
   "skills/kanadeus/agents/openai.yaml",
   "src/acting.js",
+  "src/moods.js",
   "src/base-commission.js",
   "src/blind.js",
   "src/commission.js",

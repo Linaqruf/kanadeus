@@ -92,6 +92,28 @@ export const roots = {
 
 `angle` is the largest swing in degrees, 10 by default and at most 30. With `stiff` the piece turns around the point without bending. Continue the paint a little under its support. An animal seen from the front uses the same layer names. Paint its muzzle on `nose`, so that both move together on a turn. A profile with one visible eye can't be built, because both eye layers are required.
 
+#### Tails and ears that show a mood
+
+Experimental. A single bend is enough for a short tail. A long one sweeps, lashes or wags, and it does so differently in each mood. Name its middle line from the root to the tip in the drawing or fitting module, and the ears that take part:
+
+```js
+export const moods = {
+  animal: 'cat',
+  tails: { swing_body__20Tail: [[600, 1000], [742, 1052], [820, 930], [806, 760]] },
+  ears: ['swing_hair_back__10EarR', 'swing_hair_back__11EarL'],
+  faces: { smug: 'happy' }
+}
+```
+
+- **Line:** 3 to 16 points in the middle of the painted tail. It has to reach the tip. Paint the root on under the body, and rings or a light tip on the tail layer itself. Leave room on the canvas for the widest swing. The builder keeps the tail on the canvas and says which moods had to move less for that.
+- **Ears:** each one needs its point in `roots`. An inner ear on its own layer joins through `follow`.
+- **Moods:** calm, happy, annoyed, sad, afraid and surprised. The builder prints which expression got which mood. It reads the name of the expression, and `faces` overrides it. With `animal: 'dog'` a happy tail wags. On a cat the same movement would mean irritation.
+- **Playback:** calm is the loop `Idle` and starts by itself in every Iki player. Every other mood is a loop with the name of its expression, so another player calls `playExpression(id)` and `setLoop(id)`.
+- **Scenes:** the calm movement goes on in every ten-second scene. For the client scene add `scene: (t) => (t < 4 ? 'calm' : 'happy')` to `moods`, or return weights such as `{ calm: 1 - x, happy: x }` to pass from one mood to the other. Controls that `scene(t)` keys itself are left alone.
+- **Order:** the tail is drawn behind the body. Use `{ line: [...], front: true }` to keep it in front. Keep pixels always uses the order of the manifest.
+
+Check the tail in every mood in the player, then move all its sliders under Accessory movement to their ends. A thick tail gets less bend than a slim one, so that it does not fold.
+
 Try moving a detail individually and with its support. Face details follow the local face triangles. Earrings beyond the contour follow its nearest edge, so check attachments at both turn extremes. Export scene(t) for client acting as described in FINISH.md. The standard exercise remains available in the review folder’s playback.html. Spring channels are solved from the rig even when scrubbing. Inspect live idle motion and the separate spring test when judging physics.
 
 ### When several layers should move together
