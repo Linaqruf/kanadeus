@@ -9,9 +9,12 @@ import { showInventory, compareDetails } from './inspect.js'
 import { showBrief } from './brief.js'
 import { notesZip } from './handoff.js'
 import * as stage from './stage.js'
+import { sceneVideo } from './video.js'
 import {
   initial,
   earlierNote,
+  uncheckedNote,
+  noteKind,
   orderFrom,
   sameBrief,
   local,
@@ -250,11 +253,14 @@ $('guide').onclick = () =>
     desk
       ? guideLine('Library', 'Resume a project or choose a PNG. Each project has its own work folder.')
       : guideLine('Your project', 'Choose a PNG. Use Save project file to move your review to another device.'),
+    ...(desk ? [guideLine('While you wait', 'The tab title changes when the agent delivers or stops. Choose Notify me on the desk for a desktop notification.')] : []),
     guideLine('Review', 'Artist self-review covers the drawing and rig in one request. Choose Check with me to approve the drawing first.'),
     ...(desk ? [guideLine('Artist previews', 'Select a detail to look closer. Pick an earlier preview to pause updates on the canvas. Follow latest returns to live progress. The PC library keeps these previews when you export.')] : []),
-    guideLine('Compare', 'Choose Split. Drag the divider to compare the take with the original.'),
+    guideLine('Compare', 'Choose Split. Drag the divider to compare the take with the original. With Side by side, choose an earlier take on the left to play both in sync.'),
     guideLine('Inspect rig', 'Move across the green stage to guide the eyes during idle motion. Try a gesture or move a slider. Back to desk restores your review.'),
+    guideLine('Slow motion', 'Choose 1× on the playback bar to slow the scene down or repeat a section.'),
     guideLine('Revise', 'Pause and use the left or right arrow on the timeline to move by 0.01 seconds. Pin a detail and choose Keep note.'),
+    guideLine('Earlier notes', 'After a new take, look at each earlier note again. Mark it as fixed or still open. Open notes go into your next request.'),
     guideLine('Finish', 'Choose Accept & finish on the rig you want to keep. Export your project or start a new commission.'),
     desk
       ? 'Stop waiting withdraws the request here. Stop your agent in chat too.'
@@ -402,12 +408,15 @@ choose('inputProject', async (f) => {
   if (!confirmReplace()) return
   await replaceProject(next, job)
 })
-async function save() {
+function fileName(ending) {
   const name = job.source?.name
     .replace(/\.png$/i, '')
     .replace(/[\\/:*?"<>|]/g, '-')
     .trim()
-  const file = (name || 'Kanadeus') + '.kanadeus'
+  return (name || 'Kanadeus') + ending
+}
+async function save() {
+  const file = fileName('.kanadeus')
   // A download can be canceled or blocked. Only a confirmed save clears the exit warning.
   download(file, await bundle(job), 'application/json')
   message('Download started. Check your downloads for ' + file + '.')
@@ -474,10 +483,14 @@ $('prepare').onclick = safe(async () => {
 function positionText(p) {
   if (!p) return ''
   const time = (p.neutral ? 'Neutral' : p.seconds.toFixed(2) + ' s') +
+    (p.until ? ' to ' + p.until.toFixed(2) + ' s' : '') +
     (p.physics === false ? ' · Physics off' : '')
   if (p.x == null) return time
-  const { x, y } = stage.artworkPoint(p, find(p.asset), job.source)
-  return time + ' · ' + Math.round(x * 100) + '%, ' + Math.round(y * 100) + '%'
+  const place = (point) => {
+    const { x, y } = stage.artworkPoint(point, find(p.asset), job.source)
+    return Math.round(x * 100) + '%, ' + Math.round(y * 100) + '%'
+  }
+  return time + ' · ' + place(p) + (p.to ? ' · Arrow to ' + place(p.to) : '')
 }
 function fileLabel(a) {
   if (!a) return 'Take'
@@ -495,6 +508,7 @@ const notesText = () =>
         n.number +
         ' · ' +
         noteLabel(n) +
+        (n.check === 'fixed' ? ' · Fixed' : '') +
         (n.preview ? ' · feedback/pin-' + n.number + '.png' : '') +
         '\n' +
         n.text
@@ -521,12 +535,39 @@ function acceptedPainting() {
     job.takes.slice(0, index).findLast(t => t.kind === 'drawing') || drawings[0]
   return match ? [action('Save ' + match.name, () => getAsset(match))] : []
 }
+async function saveVideo() {
+  const stop = new AbortController()
+  const bar = tag('progress', '')
+  bar.setAttribute('aria-label', 'Video progress')
+  // Actions queue behind this one. Cancel has to work while it is running.
+  const cancel = tag('button', 'Cancel', 'link')
+  cancel.onclick = () => $('modal').close()
+  modal(
+    'Saving video',
+    'Ten seconds at 60 frames per second, without sound. A slower PC takes longer, but no frame gets lost.',
+    bar,
+    cancel
+  )
+  $('modal').addEventListener('close', () => stop.abort(), { once: true })
+  try {
+    const { file, common } = await sceneVideo(selected, (done) => { bar.value = done }, stop.signal)
+    const name = fileName('.mp4')
+    download(name, file)
+    message('Video saved. Check your downloads for ' + name + '.' +
+      (common ? '' : ' If a player cannot open it, save it again in Chrome or Edge.'))
+  } catch (e) {
+    if (!stop.signal.aborted) throw e
+  } finally {
+    if ($('modal').open) $('modal').close()
+  }
+}
 $('download').onclick = () =>
   modal(
     job.accepted ? 'Export project' : 'Export review',
     'Save a .kanadeus file to reopen the review, takes and notes. Keep the working folder too for editable layers, rig source and scripts.',
     action('Save project file', save, 'primary'),
     action('Save ' + selected.name, () => getAsset(selected)),
+    ...(selected.kind === 'rig' ? [action('Save scene as video (.mp4)', saveVideo)] : []),
     ...acceptedPainting(),
     ...(job.notes.length
       ? [action('Save notes and pins (.zip)', () => download('Notes.zip', notesZip(notesText(), job.notes)))]
@@ -904,10 +945,22 @@ async function importTakes(files) {
     message('That PNG matches your original. Ask your artist for the .layers.json drawing and .iki rig.')
 }
 const isSplit = () => $('hold').getAttribute('aria-pressed') === 'true'
+// While this is on, the next tap sets the arrow and keeps the pin.
+let aiming = false
 function renderAnchor() {
   const pin = job.pin
+  if (pin?.x == null) aiming = false
+  const timed = !!pin && !pin.neutral && find(pin.asset)?.kind === 'rig'
+  $('reach').hidden = pin?.x == null && !timed
+  $('arrowTo').hidden = pin?.x == null
+  $('arrowTo').setAttribute('aria-pressed', aiming)
+  $('arrowTo').textContent = aiming ? 'Cancel arrow' : pin?.to ? 'Remove arrow' : 'Add arrow'
+  $('endAt').hidden = !timed
+  $('endAt').textContent = pin?.until ? 'Remove end time' : 'Set end time'
   $('pin').textContent = nextNumber()
-  $('anchor').textContent = pin
+  $('anchor').textContent = aiming
+    ? 'Tap the artwork where the arrow should point.'
+    : pin
     ? (pin.neutral ? 'Draft' : 'Paused') + ' · ' + noteLabel(pin)
     : isSplit()
       ? 'Drag to compare. Turn off Split to place a pin.'
@@ -928,7 +981,7 @@ function restoreView(point) {
   if (paired !== stage.isPaired()) setPair(paired)
   stage.restorePose(point)
 }
-$('returnPin').onclick = safe(async () => {
+async function showDraft() {
   const p = job.pin
   if (!p) return
   await switchTo(find(p.asset))
@@ -936,11 +989,82 @@ $('returnPin').onclick = safe(async () => {
   restoreView(p)
   renderAnchor()
   returnToArt()
+}
+$('returnPin').onclick = safe(showDraft)
+// The saved picture shows the pinned frame, wherever the playhead is now.
+function redrawPin() {
+  restoreView(job.pin)
+  job.pin.preview = stage.pinPreview(job.pin)
+  renderAnchor()
+  changed()
+}
+const toggleArrow = safe(async () => {
+  aiming = !aiming && !job.pin.to
+  await showDraft()
+  if (aiming) return
+  delete job.pin.to
+  redrawPin()
 })
+$('arrowTo').onclick = async () => {
+  await toggleArrow()
+  // The keyboard places the arrow like a pin, with arrow keys and Enter.
+  $(aiming ? 'sheet' : 'arrowTo').focus({ preventScroll: true })
+}
+$('endAt').onclick = () => {
+  const pin = job.pin
+  if (pin.until) delete pin.until
+  else {
+    stage.stop()
+    const { seconds, neutral } = stage.position()
+    // Compare the times on display. 1.12 + 0.01 is slightly more than 1.13 for a computer.
+    const step = (s) => Math.round(s * 100)
+    if (selected.id !== pin.asset || neutral || step(seconds) <= step(pin.seconds))
+      return message('Move the playhead past ' + pin.seconds.toFixed(2) + ' s, then choose Set end time.')
+    pin.until = seconds
+  }
+  renderAnchor()
+  changed()
+}
 const nextNumber = () => Math.max(job.lastNote || 0, 0, ...job.notes.map((n) => n.number || 0)) + 1
+// Put a note back into the next request.
+function resend(n) {
+  n.takeCount = job.takes.length
+  if (!step()) n.pending = true
+}
+// Ask about each earlier note once a newer take of the same kind is here.
+function noteCheck(n) {
+  const row = tag('div', '', 'row noteCheck')
+  const mark = (check) => {
+    n.check = check
+    if (check === 'open') resend(n)
+    renderNotes()
+    changed(true)
+  }
+  if (n.check === 'fixed') {
+    row.append(tag('strong', '✓ Fixed'), action('Reopen', () => mark('open'), 'link'))
+    return row
+  }
+  const look = async () => {
+    const latest = job.takes.findLast((t) => t.kind === noteKind(job, n))
+    await switchTo(latest)
+    restoreView(n)
+    $('pin').textContent = n.number
+    stage.setPin(n.x == null ? null : { ...n, asset: latest.id })
+    returnToArt()
+  }
+  row.append(
+    action('See it in the new take', look, 'link'),
+    action('Fixed', () => mark('fixed')),
+    action('Still open', () => mark('open'))
+  )
+  return row
+}
 function renderNotes() {
   if (job.order && job.takes.length) renderStep()
-  $('noteCount').textContent = job.notes.length ? '(' + job.notes.length + ')' : ''
+  const unchecked = job.notes.filter((n) => uncheckedNote(job, n)).length
+  $('noteCount').textContent = job.notes.length
+    ? '(' + job.notes.length + (unchecked ? ' · ' + unchecked + ' to check' : '') + ')'
+    : ''
   $('notes').replaceChildren(
     ...job.notes.map((n) => {
       const jump = async () => {
@@ -968,8 +1092,8 @@ function renderNotes() {
                 return
               }
               n.text = field.value.trim()
-              n.takeCount = job.takes.length
-              if (!step()) n.pending = true
+              if (n.check === 'fixed') delete n.check
+              resend(n)
               $('modal').close()
               renderNotes()
               changed(true)
@@ -989,19 +1113,33 @@ function renderNotes() {
         row = tag('div', '', 'row'),
         button = action('', jump, 'jump')
       const text = tag('span', n.text)
-      text.append(tag('small', (earlierNote(job, n) ? 'Earlier note · Edit to resend · ' : '') + noteLabel(n)))
+      text.append(tag('small', (earlierNote(job, n) ? 'Earlier note · ' : '') + noteLabel(n)))
       button.append(tag('b', n.number), text)
       row.append(
         action(n.neutral ? 'Show pose' : 'Jump to frame', jump, 'link'),
         action('Edit', edit, 'link'),
         action('Delete', remove, 'link')
       )
-      item.append(button, row)
+      item.append(button)
+      if (earlierNote(job, n)) item.append(noteCheck(n))
+      item.append(row)
+      item.classList.toggle('fixed', n.check === 'fixed')
       return item
     })
   )
 }
+// Returns true when the tap belonged to the arrow of the current pin.
+function placeArrow(point) {
+  const mine = aiming && job.pin.asset === point.asset
+  aiming = false
+  if (!mine) return false
+  job.pin.to = { x: point.x, y: point.y }
+  redrawPin()
+  if (!compact.matches) $('note').focus({ preventScroll: true })
+  return true
+}
 stage.events((pin) => {
+  if (placeArrow(pin)) return
   pin.preview = stage.pinPreview(pin)
   job.pin = pin
   renderAnchor()
@@ -1049,6 +1187,19 @@ function keepNote() {
 }
 $('post').onclick = safe(keepNote)
 const views = { original: 'original', drawn: 'drawing', animated: 'rig' }
+function takeName(v) {
+  const i = assets().indexOf(v)
+  const role =
+    job.order?.specialists &&
+    v.kind === 'rig' &&
+    (job.order.history[v.turn - 1]?.role || step().role)
+  return (
+    (i && job.order?.workflow !== 'one-shot' && job.takes.some((t) => t.id !== v.id && t.name === v.name)
+      ? 'Take ' + i + ' · ' : '') +
+    (rigs(role) ? roles[role].title + ' · ' : '') +
+    fileLabel(v)
+  )
+}
 function labels(a) {
   stage.split(null)
   const heading = {
@@ -1074,23 +1225,7 @@ function labels(a) {
       ' and the original is ' + original.width + ' × ' + original.height +
       '. Switch to Original to check the edges before keeping it.'
     : ''
-  $('take').replaceChildren(
-    ...assets().map((v, i) => {
-      const role =
-        job.order?.specialists &&
-        v.kind === 'rig' &&
-        (job.order.history[v.turn - 1]?.role || step().role)
-      return new Option(
-        (i && job.order?.workflow !== 'one-shot' && job.takes.some(t => t.id !== v.id && t.name === v.name)
-          ? 'Take ' + i + ' · ' : '') +
-          (rigs(role) ? roles[role].title + ' · ' : '') +
-          fileLabel(v),
-        v.id,
-        false,
-        v.id === a.id
-      )
-    })
-  )
+  $('take').replaceChildren(...assets().map((v) => new Option(takeName(v), v.id, false, v.id === a.id)))
   $('compare').hidden = assets().length <= 1
   for (const [id, kind] of Object.entries(views)) {
     const b = $(id),
@@ -1125,10 +1260,24 @@ async function switchTo(a, load = true) {
   if (load && desk) await persist()
 }
 $('take').onchange = safe(() => switchTo(find($('take').value)))
+let peerId = null
 function setPair(on) {
-  const a = assets()[0]
-  stage.pair(on ? a : null, 'Original', selected.kind === 'drawing' ? 'Drawing' : 'Live rig')
+  const others = assets().filter((a) => a !== selected)
+  const left = others.find((a) => a.id === peerId) || others[0]
+  // With one take there is nothing to choose, so the plain labels are enough.
+  const choose = others.length > 1
+  $('peerTake').hidden = !choose
+  $('peerLabel').hidden = choose
+  $('peerTake').replaceChildren(
+    ...others.map((a) => new Option(a.kind === 'original' ? 'Original' : takeName(a), a.id, false, a === left))
+  )
+  stage.pair(on ? left : null, 'Original',
+    choose ? takeName(selected) : selected.kind === 'drawing' ? 'Drawing' : 'Live rig')
   renderAnchor()
+}
+$('peerTake').onchange = () => {
+  peerId = $('peerTake').value
+  setPair(true)
 }
 $('pair').onclick = () => {
   if (isSplit()) labels(selected)
@@ -1153,6 +1302,7 @@ async function show() {
   samples.reset()
   const review = isReview()
   if (stage.isPaired()) stage.pair(null)
+  peerId = null
   $('commission').hidden = review
   $('review').hidden = !review
   $('stage').classList.toggle('review', review || !!job.source)

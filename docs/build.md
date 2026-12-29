@@ -23,11 +23,14 @@ The build writes both ZIPs and their SHA-256 checksums to `dist/`. Open `Studio.
 | [studio.js](../src/studio.js) | Owns the current commission, selection and review actions |
 | [intake.js](../src/intake.js) and [brief.js](../src/brief.js) | Turn form choices into an assignment for the client to share |
 | [stage.js](../src/stage.js) and [inspect.js](../src/inspect.js) | Play a take, place a pin and compare painting details |
+| [pace.js](../src/pace.js) | Slow playback down and repeat a section |
 | [rig-preview.js](../src/rig-preview.js) | Play idle motion and let clients try gestures, expressions and poses without editing a take |
+| [video.js](../src/video.js) and [mp4.js](../src/mp4.js) | Encode the scene frame by frame and write it as an MP4 file |
 | [progress.js](../src/progress.js) | Show the reported phase or guided role and the PC library’s elapsed agent time |
 | [review.js](../src/review.js) | Show the current step, next action and history for the chosen workspace |
 | [previews.js](../src/previews.js) | Show agent previews on the stage without creating takes or moving review pins |
 | [project.js](../src/project.js) | Validate projects, read artwork and restore the offline working copy |
+| [notice.js](../src/notice.js) | Tell a client in another window that a delivery is ready or the agent stopped |
 | [library.js](../src/library.js) | Save a PC project, track one active request and collect the result |
 | [studio.js in the kit](../kit/src/studio.js) | Decide whose turn it is and validate the reply. Both workspaces use these rules. |
 | [local](../local/) | Loopback server, saved library and assignment handoff |
@@ -66,10 +69,10 @@ Keep [LICENSE](../LICENSE), [NOTICE](../NOTICE), [Iki's license](../IKI-LICENSE.
 3. Try the launcher. Check that Kanade's lesson plays, a request can be copied and an earlier review opens with both its original notes and its takes. Stop the local server with Ctrl+C.
 4. Attach only the ZIPs and their matching SHA-256 files to the GitHub release. The generated folder can contain test libraries or personal work.
 
-Use PowerShell to check a downloaded ZIP. On Linux, run `sha256sum -c Kanadeus-v0.1.1-beta-Linux.zip.sha256` beside it.
+Use PowerShell to check a downloaded ZIP. On Linux, run `sha256sum -c Kanadeus-v0.1.2-beta-Linux.zip.sha256` beside it.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\Kanadeus-v0.1.1-beta-Windows.zip
+Get-FileHash -Algorithm SHA256 .\Kanadeus-v0.1.2-beta-Windows.zip
 ```
 
 Compare the displayed hash with the value in the release's `.sha256` file. Back up your working folders before replacing an earlier version.
