@@ -69,10 +69,10 @@ Keep [LICENSE](../LICENSE), [NOTICE](../NOTICE), [Iki's license](../IKI-LICENSE.
 3. Try the launcher. Check that Kanade's lesson plays, a request can be copied and an earlier review opens with both its original notes and its takes. Stop the local server with Ctrl+C.
 4. Attach only the ZIPs and their matching SHA-256 files to the GitHub release. The generated folder can contain test libraries or personal work.
 
-Use PowerShell to check a downloaded ZIP. On Linux, run `sha256sum -c Kanadeus-v0.1.1-beta-Linux.zip.sha256` beside it.
+Use PowerShell to check a downloaded ZIP. On Linux, run `sha256sum -c Kanadeus-v0.1.2-beta-Linux.zip.sha256` beside it.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\Kanadeus-v0.1.1-beta-Windows.zip
+Get-FileHash -Algorithm SHA256 .\Kanadeus-v0.1.2-beta-Windows.zip
 ```
 
 Compare the displayed hash with the value in the release's `.sha256` file. Back up your working folders before replacing an earlier version.
