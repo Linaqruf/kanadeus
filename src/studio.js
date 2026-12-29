@@ -216,7 +216,7 @@ function setup() {
     if (label) item.append(tag('strong', label), after)
     steps.append(item)
   }
-  add('Add your PNG and direction. Choose ', 'Prepare brief', '.')
+  add('Add your illustration and direction. Choose ', 'Prepare brief', '.')
   if (desk) {
     add('In your agent, open the folder shown in the brief.')
     add('Choose ', 'Copy request', '. Paste it into the agent chat.')
@@ -240,7 +240,7 @@ $('setup').onclick = setup
 $('expectations').onclick = () =>
   modal(
     'Before you commission',
-    guideLine('Redraw', 'Your agent paints new layers from your PNG. Lines and details can change. Match illustration keeps the full frame.'),
+    guideLine('Redraw', 'Your agent paints new layers from your illustration. Lines and details can change. Match illustration keeps the full frame.'),
     guideLine('Keep pixels', 'This experimental option keeps visible pixels and fills hidden areas. Check for gaps on turns.'),
     guideLine('Movement', 'Try a glance or blink first. New poses can require extra drawings.'),
     guideLine('Export', 'This beta makes Iki rigs. It cannot export Cubism or VTube Studio models.'),
@@ -264,7 +264,7 @@ $('guide').onclick = () =>
     guideLine('Finish', 'Choose Accept & finish on the rig you want to keep. Export your project or start a new commission.'),
     desk
       ? 'Stop waiting withdraws the request here. Stop your agent in chat too.'
-      : 'Use Import take for a .layers.json drawing, a PNG or an .iki rig.',
+      : 'Use Import take for a .layers.json or PSD drawing, a flat picture or an .iki rig.',
     action('Setup guide', setup, 'link'),
     ...(lesson ? [action('Replay Kanade’s lesson', () => {
       $('modal').close()
@@ -314,6 +314,8 @@ async function upload(file) {
     { ...initial(), source, fields: job.fields, directionDraft: job.directionDraft },
     job.source ? job : null
   )
+  if (/\.(psd|ora)$/i.test(file.name))
+    message('Opened the finished picture. To rig your own layers, also copy ' + file.name + ' into the work folder and tell your agent.')
 }
 $('pick').onclick = $('replace').onclick = () => $('inputArt').click()
 choose('inputArt', upload)
@@ -386,7 +388,7 @@ document.ondragleave = (e) => {
 const receiveFile = safe((files) => {
   if (job.accepted || samples.active()) throw Error('Return to review before importing a take.')
   if (isReview()) return importTakes(files)
-  if (files.length !== 1) throw Error('Choose one PNG to start your commission.')
+  if (files.length !== 1) throw Error('Choose one illustration to start your commission.')
   return upload(files[0])
 })
 document.ondrop = (e) => {
@@ -849,8 +851,8 @@ function accept(reply) {
   $('toast').hidden = true
   focusDesk($('heading'))
 }
-async function readTake(file, kind) {
-  const take = await readArt(file, kind)
+async function readTake(file, kind, notes) {
+  const take = await readArt(file, kind, notes)
   // Revisions with identical pixels still need distinct note anchors.
   return { ...take, turn: step()?.turn || 0, hash: take.id, id: crypto.randomUUID() }
 }
@@ -916,19 +918,20 @@ async function importTakes(files) {
   const s = step()
   if (job.order?.specialists && s.role === 'motionReview')
     throw Error('Review the selected performance. Return it with notes to request a new one.')
-  if (files.some(file => !/\.(?:png|iki|layers\.json)$/i.test(file.name)))
-    throw Error('Import the artist’s .layers.json drawing or .iki rig. You can also review a flat PNG.')
+  if (files.some(file => !/\.(?:png|jpe?g|jfif|webp|avif|psd|ora|kra|iki|layers\.json)$/i.test(file.name)))
+    throw Error('Import the artist’s .layers.json drawing or .iki rig. You can also review a PSD, OpenRaster or flat picture.')
   const kind = file => /\.iki$/i.test(file.name) ? 'rig' : 'drawing'
   if (s && files.length > 1) throw Error('Import one file for the current stage.')
   if (new Set(files.map(kind)).size !== files.length)
     throw Error('Choose one drawing and one rig, or import one file at a time.')
   // Validate both before changing the project. Open the rig regardless of picker order.
-  const takes = []
+  const takes = [],
+    notes = []
   for (const file of files) {
     const type = kind(file)
     if (!canImport(s, type))
       throw Error('Import this file at the ' + (type === 'drawing' ? 'art' : 'motion') + ' step.')
-    const a = await readTake(file, type)
+    const a = await readTake(file, type, notes)
     if (job.order?.retouch && type === 'drawing' && !a.layers)
       throw Error('Import the editable .layers.json painting for this step.')
     if (type === 'drawing') takes.unshift(a)
@@ -943,6 +946,7 @@ async function importTakes(files) {
   await switchTo(last, false)
   if (takes.some(a => a.kind === 'drawing' && !a.layers && a.data === job.source.data))
     message('That PNG matches your original. Ask your artist for the .layers.json drawing and .iki rig.')
+  else if (notes.length) message(notes.join(' '))
 }
 const isSplit = () => $('hold').getAttribute('aria-pressed') === 'true'
 // While this is on, the next tap sets the arrow and keeps the pin.

@@ -82,6 +82,23 @@ Keep the supporting surface complete. Put each addition on its own registered ca
 
 Try moving a detail individually and with its support. Face details follow the local face triangles. Earrings beyond the contour follow its nearest edge, so check attachments at both turn extremes. Export scene(t) for client acting as described in FINISH.md. The standard exercise remains available in the review folder’s playback.html. Spring channels are solved from the rig even when scrubbing. Inspect live idle motion and the separate spring test when judging physics.
 
+### Start from a layered file
+
+If the client has a layered PSD or OpenRaster (.ora) file, put it in this folder and rig its layers instead of redrawing them:
+
+```sh
+npm run unpack -- art.psd unpacked-01
+npm run rig -- unpacked-01/layers take-01
+```
+
+- **Names.** A layer or folder with a role name from the layer contract becomes that part. `Hair Front` and `eye_l` work as well. A folder is merged into one part, together with its shading. Role names inside a folder stay separate parts.
+- **Everything else.** Look at `sheet-1.png` and the printed list. Give the numbers of unnamed layers to a part with `npm run unpack -- art.psd unpacked-02 names.json`, for example `{"hair_front": [3, 4], "face": 12}`. With this list, only the parts in it are saved.
+- **Hidden layers.** Closed lids and other alternates can stay hidden in the file. If two layers have the same name, the visible one counts.
+- **What gets lost.** Layer effects, adjustment layers and rare blend modes are not carried over, while opacity, fill opacity, masks, clipping and pass-through folders are. The command names what was lost. Ask the client to merge it into the layer.
+- **Before you rig**, compare `painting.png` with the client's picture and check that hidden areas are painted. Use **Redraw** in the commission, since **Keep pixels** needs the exact masks in CUTOUT.md.
+
+The file must be RGB with 8 bits per channel and at most 4096 pixels per side. A single layer picture inside an OpenRaster file may reach past the canvas, up to 8192 pixels per side and 40 million pixels. Clip Studio Paint, Photoshop and Krita can save PSD. A `.kra` file only gives its finished picture.
+
 ### When several layers should move together
 
 A braid's weave and its base need the same bend. A gold edge can peel away from a moving cape if each gets its own spring. In a drawing module you can export a `follow` map. It uses finished layer IDs without the PNG extension. Give the moving object a `swing` or `detail` layer, then use `piece` or `under` layers on the same support for the attached paint.

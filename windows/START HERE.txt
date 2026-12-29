@@ -7,7 +7,7 @@ TRY THE OFFLINE LESSON
 3. After the knocks, pin an ear. Choose Keep note, then Return with
    notes to compare the takes. No account or agent needed.
 
-BRING YOUR OWN PNG
+BRING YOUR OWN ILLUSTRATION
 At https://nodejs.org/en/download choose 24.x LTS from the version
 menu and install Node.js with npm. You also need a coding agent
 that can see images, edit files and run commands on your PC.
@@ -17,7 +17,7 @@ Use art you can adapt and share. Agree on AI use and credit with the
 artist or client. Your agent can send files to its provider. Check
 privacy settings and fees. The time target does not cap charges.
 
-Choose a workspace before you load your PNG.
+Choose a workspace before you load your illustration.
 
   Studio.html            Import each drawing and rig yourself.
   Start Kanadeus.cmd     The PC library collects them for you.
@@ -26,13 +26,14 @@ Choose a workspace before you load your PNG.
                          again or use the address in the first window.
 
 YOUR FIRST COMMISSION
-1. Choose a PNG. Describe one movement and one detail to keep.
+1. Choose a PNG, JPEG, WebP or PSD. Describe one movement and
+   one detail to keep.
 2. Start with Artist self-review and Match illustration. Redraw
    paints new layers from scratch. Details can change.
 3. Choose Prepare brief. Follow the steps in your workspace.
    Open Setup guide if you need help.
 4. Give the request to your agent. In the PC library, open a
-   preview to compare the work with your PNG. Previews appear
+   preview to compare it with your illustration. Previews appear
    when the agent shares them. In Studio.html, import the take.
    The PC clock counts time from agent start to pause or finish.
    Agent time shows elapsed / target. To stop work or charges,

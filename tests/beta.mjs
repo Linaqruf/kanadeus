@@ -1,5 +1,7 @@
 // Point at a freshly extracted beta. Keep all user data outside the release.
 import assert from 'node:assert/strict'
+import { checkPictures } from './pictures.mjs'
+import { checkLayered } from './layered.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -628,6 +630,8 @@ try {
   await p.close()
   console.log('PASS · damaged offline draft preserved and backup opened')
   await checkTabs()
+  await checkPictures(() => open(url('Studio.html'), 1366, 768))
+  await checkLayered(offline, library, () => open(url('Studio.html'), 1366, 768))
   const single = await open(url('Studio.html'), 1366, 768)
   await single.evaluate(() => {
     const dataTransfer = new DataTransfer()

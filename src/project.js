@@ -2,6 +2,7 @@ import { commission, savedCommission, maxParts, angleBrief } from '../kit/src/co
 import { nextStage, lastPainting, paints, lastRig, rigs } from '../kit/src/studio.js'
 import { checkRigChange } from '../kit/src/pass.js'
 import { blindProof } from '../kit/src/blind.js'
+import { isLayered, openFile, picture, painting } from './layered.js'
 const verify = (ok, msg) => {
   if (!ok) throw new Error(msg)
 }
@@ -9,6 +10,7 @@ export async function digest(text) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
 }
+const sizeLimit = 'Use a picture up to 4096 pixels per side.'
 export async function asset(name, kind, data) {
   if (kind === 'rig') {
     verify(data.length < 50000000, 'Keep the model under 50 MB.')
@@ -44,7 +46,7 @@ export async function asset(name, kind, data) {
         0 &&
         dim(18) <= 4096 &&
         dim(22) <= 4096,
-      'Use a PNG up to 4096 pixels per side.'
+      sizeLimit
     )
   }
   const img = new Image()
@@ -104,7 +106,41 @@ async function proofHash(a) {
   validateLayers(a)
   return digest(JSON.stringify([a.data, a.layers]))
 }
-export async function readArt(f, kind) {
+// Everything after the import reads PNG. Turn other pictures into one here. The
+// browser applies their rotation and color profile.
+async function convert(f) {
+  let image
+  try {
+    image = await createImageBitmap(f)
+  } catch {
+    throw Error('Cannot open ' + f.name + '. Save it as PNG, JPEG or WebP and choose that file.')
+  }
+  const { width, height } = image
+  verify(width <= 4096 && height <= 4096, sizeLimit)
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  canvas.getContext('2d').drawImage(image, 0, 0)
+  image.close()
+  const png = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+  verify(png, 'Cannot convert ' + f.name + ' to PNG.')
+  return png
+}
+export async function readArt(f, kind, notes = []) {
+  if (kind !== 'rig' && isLayered(f.name)) {
+    // Only the pictures inside are kept, so the file itself can be larger.
+    verify(f.size <= 400 * 1024 * 1024, 'Choose a layered file smaller than 400 MB.')
+    const page = await openFile(f),
+      name = f.name.replace(/\.[^.]+$/, ''),
+      flat = await picture(page)
+    if (kind !== 'drawing' || !page.tree?.length) return asset(name + '.png', kind, flat)
+    const found = await painting(page)
+    notes.push(...new Set(found.notes))
+    const a = await asset(name + '.layers.json', kind, flat)
+    a.layers = found.layers
+    a.id = await proofHash(a)
+    return a
+  }
   verify(f.size <= 50 * 1024 * 1024, 'Choose a file smaller than 50 MB.')
   if (kind === 'rig') return asset(f.name, kind, await f.text())
   if (kind === 'drawing' && /\.layers\.json$/i.test(f.name)) {
@@ -115,14 +151,18 @@ export async function readArt(f, kind) {
     a.id = await proofHash(a)
     return a
   }
+  // Go by the content. Downloaded pictures often carry the wrong extension.
+  const start = Array.from(new Uint8Array(await f.slice(0, 4).arrayBuffer())).join()
+  const png = start === '137,80,78,71',
+    jpeg = kind === 'angles' && start.startsWith('255,216,255')
+  const art = png || jpeg ? f : await convert(f)
   const data = await new Promise((resolve, reject) => {
     const r = new FileReader()
     r.onerror = () => reject(Error('Cannot read file.'))
     r.onload = () => resolve(r.result)
-    const jpeg = kind === 'angles' && (f.type === 'image/jpeg' || /\.jpe?g$/i.test(f.name))
-    r.readAsDataURL(new Blob([f], { type: jpeg ? 'image/jpeg' : 'image/png' }))
+    r.readAsDataURL(new Blob([art], { type: jpeg ? 'image/jpeg' : 'image/png' }))
   })
-  return asset(f.name, kind, data)
+  return asset(jpeg ? f.name : f.name.replace(/(\.(png|jpe?g|jfif|webp|avif))?$/i, '.png'), kind, data)
 }
 // A note on the original asks for a change in the rig.
 export const noteKind = (job, note) => job.takes.find((t) => t.id === note.asset)?.kind || 'rig'

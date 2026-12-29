@@ -17,6 +17,7 @@
   "src/dynamics.js",
   "src/finish.mjs",
   "src/links.js",
+  "src/layered.js",
   "src/page.html",
   "src/pass.js",
   "src/playback.html",
@@ -49,6 +50,7 @@
   "tools/rig.mjs",
   "tools/settings.mjs",
   "tools/stack-proof.mjs",
+  "tools/unpack.mjs",
   "tools/travel.mjs",
   "tools/watch.mjs"
 ]
