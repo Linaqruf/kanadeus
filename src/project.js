@@ -124,6 +124,8 @@ export async function readArt(f, kind) {
   })
   return asset(f.name, kind, data)
 }
+// A note on the original asks for a change in the rig.
+export const noteKind = (job, note) => job.takes.find((t) => t.id === note.asset)?.kind || 'rig'
 // A later rig supersedes feedback on an older rig, not on the drawing.
 // Editing a note puts it back into the next request.
 export function earlierNote(job, note) {
@@ -132,9 +134,11 @@ export function earlierNote(job, note) {
   if (job.order?.workflow !== 'one-shot' || note.pending) return false
   const at = job.takes.findIndex(t => t.id === note.asset)
   const count = note.takeCount ?? at + 1
-  const kind = job.takes[at]?.kind || 'rig'
+  const kind = noteKind(job, note)
   return count > 0 && job.takes.slice(count).some(t => t.kind === kind)
 }
+// The client decides whether a newer take solved an earlier note.
+export const uncheckedNote = (job, note) => note.check !== 'fixed' && earlierNote(job, note)
 export const initial = () => ({
   format: 'kanadeus-1',
   source: null,
@@ -240,6 +244,7 @@ export async function validateProject(p) {
   for (const n of [...p.notes, p.pin].filter(Boolean)) {
     if (n.takeCount != null)
       verify(Number.isSafeInteger(n.takeCount) && n.takeCount >= 0 && n.takeCount <= p.takes.length, 'Invalid note history.')
+    if (n.check != null) verify(['fixed', 'open'].includes(n.check), 'Invalid note status.')
     if (n.viewHeight != null)
       verify(Number.isSafeInteger(n.viewHeight) && n.viewHeight > 0, 'Invalid viewing height.')
     if (n.preview != null)

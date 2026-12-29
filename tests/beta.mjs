@@ -12,6 +12,7 @@ import { checkPace } from './pace.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
 import { checkCompare } from './compare.mjs'
 import { chromium } from 'playwright-core'
+import { checkNotes } from './notes.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import { checkVideo } from './video.mjs'
 const root = path.resolve(process.argv[2] || (process.platform === 'linux' ? 'dist/linux' : 'dist/windows'))
@@ -1073,6 +1074,7 @@ try {
   console.log(
     'PASS · interrupted delivery stays pending, retries once and reopens with the correct take'
   )
+  await checkNotes(await open(url('Studio.html'), 1366, 768), png)
   await checkFork(client, readJSON)
   await checkVideo(await open(url('Studio.html'), 1366, 768), png)
   await checkConflict(local.url)
