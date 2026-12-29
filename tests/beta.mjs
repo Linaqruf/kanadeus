@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { checkHairShade } from './shade.mjs'
 import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -426,7 +427,16 @@ async function visit(p, compact) {
         )
       )
     )
-    await p.screenshot({ path: path.join(library, (compact ? 'compact-' : '') + name + '.png') })
+    const file = path.join(library, (compact ? 'compact-' : '') + name + '.png')
+    // A browser that has just started sometimes has no picture yet. Try only that error again.
+    for (let tries = 1; ; tries++)
+      try {
+        await p.screenshot({ path: file })
+        break
+      } catch (e) {
+        if (tries === 3 || !e.message.includes('Unable to capture screenshot')) throw e
+        await delay(500)
+      }
   }
   const go = () => p.click('#lesson .advance')
   await shot('start')
@@ -541,6 +551,9 @@ async function visit(p, compact) {
 try {
   const p = await open(url('Studio.html'), 1366, 768)
   await visit(p, false)
+  const shade = await open(url('Studio.html'), 1366, 768)
+  await checkHairShade(shade, offline, library)
+  await shade.close()
   await p.setInputFiles('#inputArt', fixture)
   await p.click('#experiments summary')
   await p.locator('.tile').last().click()

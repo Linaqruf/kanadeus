@@ -2104,7 +2104,7 @@ dialog:has(.handoffCard) {
   justify-content: space-between;
   gap: 8px;
 }
-#physics, #idle, #follow {
+#physics, #hairShade, #idle, #follow {
   font-size: 13px;
   display: inline-flex;
   align-items: center;
@@ -2114,14 +2114,14 @@ dialog:has(.handoffCard) {
   color: var(--ink);
   background: transparent;
 }
-#physics::before, #idle::before, #follow::before {
+#physics::before, #hairShade::before, #idle::before, #follow::before {
   content: '';
   width: 26px;
   height: 16px;
   border-radius: 12px;
   background: radial-gradient(circle 6px at 8px 50%, var(--paper) 98%, transparent), var(--muted);
 }
-:is(#physics, #idle, #follow)[aria-pressed='true']::before {
+:is(#physics, #hairShade, #idle, #follow)[aria-pressed='true']::before {
   background: radial-gradient(circle 6px at 18px 50%, var(--paper) 98%, transparent), var(--rust);
 }
 #rigTools {

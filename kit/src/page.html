@@ -229,6 +229,10 @@
       .row span {
         min-width: 83px;
       }
+      #shade {
+        accent-color: #27746d;
+        cursor: pointer;
+      }
       input[type='range'] {
         flex: 1;
         accent-color: #27746d;
@@ -452,6 +456,9 @@
           ><select id="motion" aria-label="Gesture"></select>
         </div>
         <fieldset id="sliders" aria-label="Inspect controls"></fieldset>
+        <label class="row" id="shadeRow" title="The shadow of the fringe on the face" hidden>
+          <span>Hair shade</span><input type="checkbox" id="shade" />
+        </label>
         <details id="details" hidden>
           <summary>Accessory movement</summary>
           <fieldset id="detailControls" aria-label="Accessory movement"></fieldset>

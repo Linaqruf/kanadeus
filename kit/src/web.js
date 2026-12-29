@@ -2,7 +2,7 @@
 // The offline player embeds this data alongside the script.
 import { poseLinks } from './links.js'
 let linked = (x) => x
-import { rehearse } from './dynamics.js'
+import { rehearse, showHairShade } from './dynamics.js'
 import { IkiMotion, IkiPlayer } from '@ikijs/engine'
 import { loadIkiModel } from '@ikijs/format'
 import { layerReader, pngSize } from './rig.js'
@@ -144,6 +144,8 @@ function controls() {
     ' controls  ·  ' +
     expressions.length +
     ' expressions'
+  $('shadeRow').hidden = !parameters.has('ParamHairShade')
+  $('shade').checked = true
   $('sliders').replaceChildren()
   sliders.length = 0
   const extra = model.parameters
@@ -342,6 +344,10 @@ $('save').onclick = () =>
 $('still').onclick = () => {
   player.renderFrame()
   send(view.toDataURL('image/png'), title + '-pose.png')
+}
+$('shade').onchange = () => {
+  showHairShade(model, $('shade').checked)
+  draw()
 }
 $('act').onclick = () => {
   transition('scene')

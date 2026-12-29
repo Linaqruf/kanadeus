@@ -3,7 +3,7 @@ import { loadIkiModel } from '@ikijs/format'
 import { pacing } from './pace.js'
 import { poseAt, duration } from '../kit/src/acting.js'
 import { message } from './ui.js'
-import { rehearse } from '../kit/src/dynamics.js'
+import { rehearse, showHairShade } from '../kit/src/dynamics.js'
 import { rigPreview } from './rig-preview.js'
 import { showNote } from './ui.js'
 const $ = (id) => document.getElementById(id)
@@ -47,6 +47,7 @@ export function pair(asset, left = '', right = '') {
     }
   }
   live.lock(paired && asset.kind === 'rig')
+  syncShade()
   if (mode === 'manual') fit()
   else framing(mode)
 }
@@ -60,7 +61,9 @@ async function loadPeer(asset) {
     if (r.superseded || peerAsset !== asset) return
     if (r.failedTextures.length) throw Error('Could not load the rig textures.')
     canvasSize(peerLive, asset)
+    showHairShade(parsed, shaded)
     peerRig = { model: parsed, pose: scene }
+    syncShade()
     if (live.inspecting()) mirrorPose()
     else syncPeer()
     peerLive.style.visibility = ''
@@ -162,6 +165,25 @@ $('physics').onclick = () => {
   syncPhysics()
   if (!neutral) seek(seconds)
   else updatePin()
+}
+// The client can judge a rig without the shadow of the fringe. The choice holds for every moment, every take
+// and both sides of a comparison.
+let shaded = true
+const shadeRigs = () =>
+  [current?.kind === 'rig' && model, peerRig?.model].filter((m) => m && m.parameters.some((p) => p.id === 'ParamHairShade'))
+function syncShade() {
+  const b = $('hairShade'),
+    shade = shadeRigs().length
+  b.hidden = !shade || $('review').hidden
+  b.setAttribute('aria-pressed', String(shaded))
+  b.title = shaded ? 'Compare without the shadow of the fringe' : 'Show the shadow of the fringe'
+}
+$('hairShade').onclick = () => {
+  shaded = !shaded
+  for (const rig of shadeRigs()) showHairShade(rig, shaded)
+  if (current.kind === 'rig') engine.renderFrame()
+  if (peerRig) peerPlayer.renderFrame()
+  syncShade()
 }
 export function restorePose(p) {
   if (!p) return
@@ -418,6 +440,7 @@ export async function load(asset, { frame = null, reference = null } = {}) {
       throw Error('Could not load the rig textures.')
     }
     model = parsed
+    showHairShade(model, shaded)
     pose = next
     active = asset.id
     canvasSize(el, asset)
@@ -448,6 +471,7 @@ export async function load(asset, { frame = null, reference = null } = {}) {
     syncPeer()
   }
   syncPhysics()
+  syncShade()
   if (frame) framing(frame)
   else fit()
   updatePin()
