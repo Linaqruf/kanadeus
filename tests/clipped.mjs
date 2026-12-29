@@ -61,6 +61,45 @@ function mark() {
   return canvas
 }
 
+// A trusted drawing module: it paints the PNGs of a folder and then changes the face mesh in calibrate.
+// cut drops the right half of the face triangles. cover replaces the mesh by one quad over the whole tile.
+const fitting = `import fs from 'node:fs'
+import path from 'node:path'
+import { createCanvas, loadImage } from '@napi-rs/canvas'
+export async function paint() {
+  const out = {}
+  for (const file of fs.readdirSync(process.env.LAYERS)) {
+    const image = await loadImage(fs.readFileSync(path.join(process.env.LAYERS, file))),
+      canvas = createCanvas(image.width, image.height)
+    canvas.getContext('2d').drawImage(image, 0, 0)
+    out[file] = canvas
+  }
+  return out
+}
+export function calibrate(model) {
+  const face = model.parts.find((p) => p.id === 'face'),
+    { uvs, indices } = face.mesh,
+    xs = uvs.filter((_, i) => i % 2 === 0),
+    left = Math.min(...xs),
+    right = Math.max(...xs),
+    top = Math.min(...uvs.filter((_, i) => i % 2)),
+    bottom = Math.max(...uvs.filter((_, i) => i % 2))
+  if (process.env.FIT === 'cut')
+    face.mesh.indices = indices.filter((_, i) => {
+      const t = i - (i % 3)
+      return (uvs[2 * indices[t]] + uvs[2 * indices[t + 1]] + uvs[2 * indices[t + 2]]) / 3 < (left + right) / 2
+    })
+  else {
+    face.mesh = {
+      vertices: [-0.5, 0.5, 0.5, 0.5, 0.5, -0.5, -0.5, -0.5],
+      uvs: [left, top, right, top, right, bottom, left, bottom],
+      indices: [0, 1, 2, 0, 2, 3],
+    }
+    for (const warp of face.warps) for (const keyform of warp.keyforms) keyform.offsets = new Array(8).fill(0)
+  }
+}
+`
+
 export async function checkClippedPaint(kit, folder) {
   assert.ok(kit['src/clipped.js'], 'The kit must carry src/clipped.js')
   const make = (name, patch = {}) => {
@@ -77,7 +116,7 @@ export async function checkClippedPaint(kit, folder) {
   const quiet = make('quiet kit', {
     'src/clipped.js': 'export const clippedPaint = () => []\nexport const clippedLine = () => ""\n',
   })
-  const build = async (cwd, name, face, extra = {}) => {
+  const build = async (cwd, name, face, extra = {}, fit) => {
     const input = path.join(cwd, name)
     fs.mkdirSync(input)
     fs.writeFileSync(path.join(input, 'face.png'), face.toBuffer('image/png'))
@@ -89,7 +128,8 @@ export async function checkClippedPaint(kit, folder) {
       fs.writeFileSync(path.join(input, id + '.png'), canvas.toBuffer('image/png'))
     }
     for (const [id, canvas] of Object.entries(extra)) fs.writeFileSync(path.join(input, id + '.png'), canvas.toBuffer('image/png'))
-    const { stdout } = await run(process.execPath, ['tools/rig.mjs', name, 'take-' + name], { cwd })
+    const args = fit ? ['tools/rig.mjs', '--draw', 'fit.mjs', 'take-' + name] : ['tools/rig.mjs', name, 'take-' + name]
+    const { stdout } = await run(process.execPath, args, { cwd, env: { ...process.env, LAYERS: input, FIT: fit } })
     const take = path.join(cwd, 'take-' + name)
     return {
       stdout,
@@ -123,6 +163,22 @@ export async function checkClippedPaint(kit, folder) {
   const detail = await build(real, 'detail', strays(), { detail_face__mark: mark() })
   assert.deepEqual(detail.info.clippedPaint.map((f) => f.role), ['face'])
   assert.ok(detail.info.layers.some((l) => l.role === 'detail_face__mark'))
+
+  // The warning follows the saved rig. A fitting module that cuts away half of a normal face makes it lose paint
+  // that the generated mesh still covered, and one that covers the stray strokes takes the warning away.
+  fs.writeFileSync(path.join(real, 'fit.mjs'), fitting)
+  for (const [name, face, fit] of [['cut', head(), 'cut'], ['cover', strays(), 'cover']]) {
+    const { stdout, info } = await build(real, name, face, {}, fit)
+    const printed = stdout.split(/\r?\n/).filter((l) => l.startsWith('face loses '))
+    if (fit === 'cut') {
+      assert.equal(info.clippedPaint?.map((f) => f.role).join(), 'face', 'A mesh cut by calibrate loses paint')
+      assert.ok(info.clippedPaint[0].share > 10, 'Half the face is lost: ' + info.clippedPaint[0].share + ' %')
+      assert.deepEqual(printed, [clippedLine(info.clippedPaint[0])], 'The printed line is the one in inspection.json')
+    } else {
+      assert.ok(!('clippedPaint' in info), 'A mesh that covers the strokes loses nothing')
+      assert.deepEqual(printed, [])
+    }
+  }
 
   // The warning never changes the rig: same bytes, same report apart from the new key.
   for (const [name, face, extra] of [

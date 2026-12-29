@@ -75,7 +75,8 @@ if (custom) {
   result = reader.finish()
 }
 const { data: base, report, atlas } = result
-let data = base
+let data = base,
+  final = result.model
 if (
   keep ||
   program?.calibrate ||
@@ -113,9 +114,13 @@ if (
   checkBudget(model.parts.length)
   data = JSON.stringify(model)
   const checked = loadIkiModel(data)
+  final = checked
   report.parts = checked.parts.length
   report.parameters = checked.parameters.map((p) => p.id)
 }
+// Measured on the saved model: a fitting module can cover paint the generator left out, or cut off paint it covered.
+const lost = result.clipped(final)
+if (lost.length) report.clippedPaint = lost
 report.commission = assessment(order, report.parts)
 console.log(
   'Commission',

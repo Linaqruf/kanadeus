@@ -592,7 +592,6 @@ function exportModel(measure, details, crops, width, height, makeCanvas, options
   })
   const data = JSON.stringify(doc.toIkiModel())
   const model = loadIkiModel(data)
-  const lost = clippedPaint(model, crops, rects)
   const inventory = all.map(({ role, bbox }) => ({ role, bbox }))
   for (const role of ink) {
     const { x, y, w, h } = crops.get(role)
@@ -606,6 +605,8 @@ function exportModel(measure, details, crops, width, height, makeCanvas, options
     model,
     data,
     atlas,
+    // Fitting modules and joins change the meshes after this point, so the caller measures the model it saves.
+    clipped: (final) => clippedPaint(final, crops, rects),
     report: {
       canvas: { width, height },
       layers: inventory,
@@ -614,7 +615,6 @@ function exportModel(measure, details, crops, width, height, makeCanvas, options
       atlas: [atlas.width, atlas.height],
       lidInk: ink,
       ...reports,
-      ...(lost.length && { clippedPaint: lost }),
     },
   }
 }
