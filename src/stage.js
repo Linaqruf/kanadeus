@@ -364,6 +364,36 @@ export async function load(asset, { frame = null, reference = null } = {}) {
   else fit()
   updatePin()
 }
+// Draw every frame of the scene in order at a fixed size, whatever the window
+// shows. The visitor has to copy the canvas before its first await, while the
+// picture is still there.
+export async function film({ width, height }, fps, visit) {
+  state(false)
+  const rig = model,
+    scene = pose,
+    physics = simulate,
+    count = duration * fps,
+    canvas = document.createElement('canvas')
+  // The player takes the size of its picture from the page. This canvas is not
+  // on it, so name the size here. The half pixel survives the rounding down.
+  const side = (length) => ({ get: () => (length + 0.5) / (window.devicePixelRatio || 1) })
+  Object.defineProperties(canvas, { clientWidth: side(width), clientHeight: side(height) })
+  const player = new IkiPlayer(canvas)
+  try {
+    if ((await player.load(rig)).failedTextures.length) throw Error('Could not load the rig textures.')
+    for (let i = 0; i < count; i++) {
+      const values = scene(i / fps, physics)
+      for (const p of rig.parameters) player.setParameter(p.id, values[p.id.slice(5)] ?? p.default)
+      player.renderFrame()
+      await visit(canvas, i, count)
+    }
+    return count
+  } finally {
+    player.destroy()
+    // Browsers allow few of these at once and would drop the one on the desk.
+    canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+}
 // Capture immediately, before a different take or playhead can replace this pose.
 export function pinPreview(pin) {
   const source = current.kind === 'rig' ? el : still
