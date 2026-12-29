@@ -2,14 +2,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { createCanvas, ImageData, loadImage } from '@napi-rs/canvas'
-import { checkSize, pngSize } from '../src/rig.js'
-import { openLayered, outline, collect, flatten, single } from '../src/layered.js'
+import { checkSize } from '../src/rig.js'
+import { openLayered, outline, collect, flatten, shown, pngDims } from '../src/layered.js'
 import { decode, encode } from './pixels.mjs'
 import { started } from './entry.mjs'
 
 async function readPng(bytes) {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length),
-    [width, height] = pngSize(new DataView(b.buffer, b.byteOffset, b.length), 1)
+    [width, height] = pngDims(b)
   try {
     const px = decode(b, width, height)
     return { width, height, data: new Uint8ClampedArray(px.buffer, px.byteOffset, px.byteLength) }
@@ -23,22 +23,23 @@ async function readPng(bytes) {
 const words = (data) => new Uint32Array(data.buffer, data.byteOffset, data.length / 4)
 // Every layer with its number, to tell what an unnamed one shows.
 async function sheets(page, painting, rows, owner) {
-  const shown = rows.filter((r) => r.node.pixels),
+  const painted = rows.filter((r) => r.node.pixels),
     size = 200,
     out = [],
     whole = createCanvas(page.width, page.height)
   whole.getContext('2d').putImageData(new ImageData(painting, page.width, page.height), 0, 0)
-  for (let first = 0; first < shown.length; first += 40) {
-    const some = shown.slice(first, first + 40),
+  for (let first = 0; first < painted.length; first += 40) {
+    const some = painted.slice(first, first + 40),
       canvas = createCanvas(8 * size, Math.ceil(some.length / 8) * (size + 24)),
       g = canvas.getContext('2d')
     g.fillStyle = '#7b8794'
     g.fillRect(0, 0, canvas.width, canvas.height)
     g.font = '14px sans-serif'
-    for (const [i, { number, node }] of some.entries()) {
+    for (const [i, row] of some.entries()) {
+      const { number, node } = row
       const x = (i % 8) * size,
         y = Math.floor(i / 8) * (size + 24),
-        image = await single(page, node)
+        image = await shown(page, row, { alone: true })
       g.fillStyle = owner.has(number) ? '#a8f0c0' : '#ffffff'
       g.fillText((number + ' ' + node.name).slice(0, 25), x + 4, y + 16)
       if (!image) continue

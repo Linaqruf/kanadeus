@@ -1,5 +1,5 @@
 // Open Photoshop, OpenRaster and Krita files as a picture or as a layered painting.
-import { openLayered, collect, flatten, single } from '../kit/src/layered.js'
+import { openLayered, collect, flatten, shown, baseOf } from '../kit/src/layered.js'
 
 export const isLayered = (name) => /\.(psd|ora|kra)$/i.test(name)
 const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })
@@ -23,13 +23,19 @@ export async function openFile(file) {
 export const picture = async (page) => toPng({ w: page.width, h: page.height, data: await flatten(page) })
 // Parts keep the names the kit uses. Everything else stays visible under its own name.
 export async function painting(page) {
-  const { parts, rest, notes } = await collect(page),
+  const { parts, rest, notes, used } = await collect(page),
     layers = parts.map((part) => ({ ...part }))
-  for (const { number, node, parents } of rest) {
+  for (const row of rest) {
+    const { number, node, parents } = row
     if (node.hidden || parents.some((n) => n.hidden)) continue
-    const image = await single(page, node)
+    // Shading clipped to a layer is drawn with that layer.
+    const base = baseOf(page, row)
+    if (base && rest.some((r) => r.node === base)) continue
+    const image = await shown(page, row, { used })
     const plain = node.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60)
     if (image) layers.push({ name: ['layer', number, plain].filter(Boolean).join('_'), ...image })
   }
+  // The same order as the kit's folder of layers, so a later take of the same file lines up.
+  layers.sort((a, b) => (a.name + '.png' < b.name + '.png' ? -1 : 1))
   return { notes, layers: layers.map(({ name, x, y, w, h, data }) => ({ name: name + '.png', x, y, w, h, png: toPng({ w, h, data }) })) }
 }

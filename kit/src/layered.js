@@ -123,19 +123,24 @@ function openPsd(bytes) {
       const short = bytes[at]
       node.name = text.decode(bytes.subarray(at + 1, at + 1 + short))
       at += (short + 4) & ~3
-      let section = 0
+      let section = 0,
+        group = ''
       while (at + 12 <= next) {
         const tag = key(at + 4),
           size = u32(at + 8)
         if (tag === 'luni') node.name = wide.decode(bytes.subarray(at + 16, at + 16 + u32(at + 12) * 2)).replace(/\0+$/, '')
-        else if (tag === 'lsct' || tag === 'lsdk') section = u32(at + 12)
+        else if (tag === 'lsct' || tag === 'lsdk') {
+          section = u32(at + 12)
+          // Only a block of 12 bytes or more carries the folder's own blend mode.
+          group = size >= 12 ? key(at + 20) : ''
+        } else if (tag === 'iOpa' && size >= 1) node.opacity *= bytes[at + 12] / 255
         else if (adjustments.test(tag)) node.ignored.push('adjustment')
         else if (effects.test(tag)) node.ignored.push('layer effects')
         else if (/^(SoCo|GdFl|PtFl)$/.test(tag) && !(node.w && node.h)) node.ignored.push('fill layer')
         at += 12 + ((size + 1) & ~1)
       }
       at = next
-      records.push({ node, channels, section })
+      records.push({ node, channels, section, group })
     }
     // Channel data follows in the same order.
     for (const { node, channels } of records) {
@@ -158,10 +163,12 @@ function openPsd(bytes) {
     }
     // Layers are stored from the bottom up. A folder ends below its content.
     const open = [root]
-    for (const { node, section } of records) {
+    for (const { node, section, group } of records) {
       if (section === 3) open.push([])
       else if (section === 1 || section === 2) {
         check(open.length > 1, damaged)
+        // The folder's mode is the one stored with its section, whatever the layer record says.
+        if (psdBlend[group]) Object.assign(node, { blend: psdBlend[group], ignored: node.ignored.filter((n) => n !== 'blend mode') })
         node.children = open.pop()
         delete node.pixels
         open.at(-1).push(node)
@@ -262,13 +269,30 @@ function unzip(bytes) {
   }
   return files
 }
+// A layer may reach past the canvas, but not without limit: its samples are held in memory.
+const layerSide = 8192,
+  layerPixels = 40e6
+export function pngDims(bytes) {
+  const head = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
+  check(bytes.length >= 24 && head.getUint32(0) === 0x89504e47 && head.getUint32(12) === 0x49484452, damaged)
+  const w = head.getUint32(16),
+    h = head.getUint32(20)
+  check(
+    w > 0 && h > 0 && Math.max(w, h) <= layerSide && w * h <= layerPixels,
+    'A layer is larger than ' + layerSide + ' pixels per side or ' + layerPixels / 1e6 + ' million pixels. Crop or shrink it and save the file again.'
+  )
+  return [w, h]
+}
 const oraBlend = { 'src-over': 'normal', 'src-atop': 'normal', 'plus': 'plus' }
 const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
 async function openZip(bytes, readPng) {
   const files = unzip(bytes)
   const picture = async (name) => {
     check(files.has(name), damaged)
-    return readPng(await files.get(name)())
+    const bytes = await files.get(name)()
+    // Read the size first. A decoder would otherwise allocate whatever the header claims.
+    pngDims(bytes)
+    return readPng(bytes)
   }
   const flat = files.has('mergedimage.png') ? await picture('mergedimage.png') : null
   if (!files.has('stack.xml')) {
@@ -314,6 +338,9 @@ async function openZip(bytes, readPng) {
     }
     if (tag === 'stack') {
       node.children = []
+      // A stack is isolated unless it says "auto". Then its layers blend with what lies below it,
+      // its own blend mode does not count, and every layer in it takes over its opacity.
+      if (a.isolation === 'auto') Object.assign(node, { blend: 'pass', atop: false, ignored: [], spread: true })
       // The outermost stack is the picture itself.
       if (tree) open.at(-1)?.unshift(node)
       else tree = node.children
@@ -325,6 +352,15 @@ async function openZip(bytes, readPng) {
     }
   }
   check(tree, damaged)
+  const spread = (nodes, share) => {
+    for (const node of nodes) {
+      node.opacity *= share
+      if (!node.children) continue
+      spread(node.children, node.spread ? node.opacity : 1)
+      if (node.spread) node.opacity = 1
+    }
+  }
+  spread(tree, 1)
   return {
     width, height, tree, notes: [],
     flat: async () => (flat?.width === width && flat.height === height ? new Uint8ClampedArray(flat.data) : null),
@@ -397,6 +433,28 @@ async function cut(image, mask) {
       image.data[(y * image.w + x) * 4 + 3] *= (inside ? hides[v * mask.w + u] : mask.outside) / 255
     }
 }
+// Paint the folder's content on a copy and take over as much of it as opacity and mask allow.
+async function passThrough(to, node, page, inner, options) {
+  if (node.opacity === 1 && !node.mask) return stack(to, node.children, page, inner)
+  const painted = { ...to, data: to.data.slice() },
+    share = blank(to.x, to.y, to.w, to.h)
+  await stack(painted, node.children, page, inner)
+  for (let i = 3; i < share.data.length; i += 4) share.data[i] = 255
+  if (node.mask && !options.whole) await cut(share, node.mask)
+  for (let i = 0; i < to.data.length; i += 4) {
+    const k = (share.data[i + 3] / 255) * node.opacity,
+      b = to.data[i + 3] / 255,
+      a = b + (painted.data[i + 3] / 255 - b) * k
+    if (!k || !a) continue
+    // Mix in premultiplied form, or the color of empty samples would leak in.
+    for (let c = 0; c < 3; c++) {
+      const under = (to.data[i + c] * b),
+        over = painted.data[i + c] * (painted.data[i + 3] / 255)
+      to.data[i + c] = (under + (over - under) * k) / a
+    }
+    to.data[i + 3] = a * 255
+  }
+}
 async function render(node, page, options) {
   let image
   if (node.children) {
@@ -415,8 +473,10 @@ async function stack(to, nodes, page, options = {}) {
     const skip = (n) => (n.hidden && !options.show?.has(n)) || options.skip?.(n) || !(n.children || n.pixels)
     if (skip(node)) continue
     const inner = { skip: options.skip }
-    if (node.children && node.blend === 'pass' && node.opacity === 1 && !node.mask && !above.length && !node.atop) {
-      await stack(to, node.children, page, inner)
+    // A pass-through folder paints on what lies below it, so a multiply layer inside still finds it.
+    // Shading clipped to a folder needs the folder as one picture, so that case is isolated.
+    if (node.children && node.blend === 'pass' && !above.length && !node.atop) {
+      await passThrough(to, node, page, inner, options)
       continue
     }
     const image = await render(node, page, { ...inner, whole: options.whole })
@@ -467,6 +527,19 @@ export function outline(page) {
   visit(page.tree, [], [])
   return rows
 }
+// A layer or folder as the picture shows it, before the opacity of the folders around it.
+async function paint(page, group, parents, skip, whole, area = [0, 0, page.width, page.height]) {
+  const own = blank(...area)
+  await stack(own, group, page, { show: new Set([group[0]]), skip, whole })
+  for (const parent of whole ? [] : parents) if (parent.mask) await cut(own, parent.mask)
+  return own
+}
+// The shading clipped to a layer belongs to it.
+const clipsOf = (siblings, node) => {
+  const found = []
+  if (!node.clip) for (let i = siblings.indexOf(node) + 1; siblings[i]?.clip; i++) found.push(siblings[i])
+  return found
+}
 // Collect the parts of the rig. A layer or folder counts when it has the name of a part.
 // names can assign numbers from the outline instead: { hair_front: [3, 4] }.
 export async function collect(page, names) {
@@ -516,19 +589,15 @@ export async function collect(page, names) {
       whole = clipped.test(name)
     // Rows run from the top down, painting goes from the bottom up.
     for (const { node, parents } of list.toSorted((a, b) => b.number - a.number)) {
-      const siblings = parents.at(-1)?.children ?? page.tree,
-        at = siblings.indexOf(node),
-        group = [{ ...node, clip: false, blend: node.blend === 'pass' ? 'normal' : node.blend }]
+      const group = [{ ...node, clip: false, blend: node.blend === 'pass' ? 'normal' : node.blend }]
       // Shading clipped to this layer belongs to it, unless it is a part itself.
-      if (!node.clip) for (let i = at + 1; siblings[i]?.clip; i++) if (!used.has(siblings[i])) {
-        group.push(siblings[i])
-        used.add(siblings[i])
+      for (const n of clipsOf(parents.at(-1)?.children ?? page.tree, node)) if (!used.has(n)) {
+        group.push(n)
+        used.add(n)
       }
       if (node.blend !== 'normal' && node.blend !== 'pass')
         notes.push(name + ' is set to ' + node.blend + '. The rig paints it normally, so compare its color.')
-      const own = blank(0, 0, page.width, page.height)
-      await stack(own, group, page, { show: new Set([group[0]]), skip: (n) => used.has(n) && !group.includes(n), whole })
-      for (const parent of whole ? [] : parents) if (parent.mask) await cut(own, parent.mask)
+      const own = await paint(page, group, parents, (n) => used.has(n) && !group.includes(n), whole)
       draw(image, own, { opacity: parents.reduce((o, n) => o * n.opacity, 1) })
     }
     const box = crop(image, page)
@@ -539,7 +608,33 @@ export async function collect(page, names) {
   const lost = new Set(rows.filter(inside).flatMap((r) => (r.node.hidden ? [] : r.node.ignored)))
   if (lost.size)
     notes.push('Not carried over: ' + Array.from(lost).join(', ') + '. Merge them into their layer in your drawing program.')
-  return { parts, notes, rest: rows.filter((r) => !r.node.children && r.node.pixels && !inside(r)) }
+  return { parts, notes, rest: rows.filter((r) => !r.node.children && r.node.pixels && !inside(r)), used }
 }
-// One layer alone, for the overview and for paint that is no part.
-export const single = async (page, node) => crop({ ...node, data: await node.pixels() }, page)
+// One layer as the picture shows it: with its mask and opacity, the folders around it and,
+// unless alone is set, the shading clipped to it. Used for the overview and for paint that is no part.
+export async function shown(page, { node, parents }, { used = new Set(), alone = false } = {}) {
+  const group = [{ ...node, clip: false, blend: node.blend === 'pass' ? 'normal' : node.blend }]
+  if (!alone) for (const n of clipsOf(parents.at(-1)?.children ?? page.tree, node)) if (!used.has(n)) group.push(n)
+  const share = parents.reduce((o, n) => o * n.opacity, 1)
+  // Most layers have neither a mask nor shading. Mixing several hundred of them would take minutes.
+  if (group.length === 1 && ![node, ...parents].some((n) => n.mask)) {
+    const data = await node.pixels()
+    if (share * node.opacity < 1) for (let i = 3; i < data.length; i += 4) data[i] *= share * node.opacity
+    return crop({ ...node, data }, page)
+  }
+  // Shading stays inside the layer it is clipped to, so the rectangle of that layer is enough.
+  const x = Math.max(0, node.x),
+    y = Math.max(0, node.y),
+    area = [x, y, Math.min(page.width, node.x + node.w) - x, Math.min(page.height, node.y + node.h) - y]
+  if (area[2] <= 0 || area[3] <= 0) return null
+  const image = blank(...area)
+  draw(image, await paint(page, group, parents, (n) => used.has(n) && !group.includes(n), false, area), { opacity: share })
+  return crop(image, page)
+}
+// The layer a clipped layer is clipped to, null for a layer that is not clipped.
+export function baseOf(page, { node, parents }) {
+  if (!node.clip) return null
+  const siblings = parents.at(-1)?.children ?? page.tree
+  for (let i = siblings.indexOf(node) - 1; i >= 0; i--) if (!siblings[i].clip) return siblings[i]
+  return null
+}

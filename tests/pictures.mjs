@@ -57,6 +57,7 @@ export async function checkPictures(open) {
   }
   for (const [name, buffer, transparent] of [
     ['Kanade.jpg', jpeg],
+    ['Kanade.jfif', jpeg],
     ['Kanade.webp', await clear.encode('webp', 100), true],
     ['Kanade.avif', await flat.encode('avif', { quality: 95 })],
     // A picture saved from a page often has the wrong extension.
@@ -88,6 +89,10 @@ export async function checkPictures(open) {
   await p.setInputFiles('#inputProof', { name: 'Painting.jpeg', mimeType: 'image/jpeg', buffer: jpeg })
   await p.waitForFunction(() => document.querySelector('#type').textContent === 'Drawing')
   assert.equal(await p.innerText('#sceneTitle'), 'Painting.png')
+  // .jfif is JPEG under another name, and the picker has to offer it.
+  assert.match(await p.getAttribute('#inputProof', 'accept'), /\.jfif\b/)
+  await p.setInputFiles('#inputProof', { name: 'Again.jfif', mimeType: '', buffer: jpeg })
+  await p.waitForFunction(() => document.querySelector('#sceneTitle').textContent === 'Again.png')
   await p.close()
 
   assert.match((await start('Kanade.tiff', Buffer.from('49492a0008000000', 'hex'))).said, /Cannot open Kanade\.tiff.*PNG, JPEG or WebP/)

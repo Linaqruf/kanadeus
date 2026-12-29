@@ -33,7 +33,7 @@ function pack(method, plane, w, h) {
   return [...u16(method), ...zlib.deflateSync(Buffer.from(steps))]
 }
 // paint(x, y) returns straight RGBA for a sample inside the layer.
-function record({ name, box = [0, 0, 0, 0], paint, method = 1, blend = 'norm', opacity = 255, clip = 0, hidden, mask, section, tags = [] }) {
+function record({ name, box = [0, 0, 0, 0], paint, method = 1, blend = 'norm', opacity = 255, clip = 0, hidden, mask, section, key, tags = [] }) {
   const [x, y, w, h] = box,
     px = Array.from({ length: w * h }, (_, i) => (paint ? paint(x + (i % w), y + Math.floor(i / w)) : [0, 0, 0, 0]))
   const channels = [3, 0, 1, 2].map((k) => [k === 3 ? -1 : k, pack(method, px.map((p) => p[k]), w, h)])
@@ -50,8 +50,9 @@ function record({ name, box = [0, 0, 0, 0], paint, method = 1, blend = 'norm', o
     ...u32(0),
     ...title,
     ...tag('luni', [...u32(name.length), ...[...name].flatMap((c) => u16(c.charCodeAt(0)))]),
-    ...(section ? tag('lsct', u32(section)) : []),
-    ...tags.flatMap((key) => tag(key, [0, 0, 0, 0])),
+    // Photoshop adds the blend mode of the folder itself to the section when the block has 12 bytes.
+    ...(section ? tag('lsct', key ? [...u32(section), ...ascii('8BIM' + key)] : u32(section)) : []),
+    ...tags.flatMap((t) => (typeof t === 'string' ? tag(t, [0, 0, 0, 0]) : tag(...t))),
   ]
   return {
     head: [
@@ -264,6 +265,143 @@ export async function checkLayered(kit, folder, open) {
   }
   assert.ok(!fs.existsSync(path.join(cwd, 'no')), 'A refused file must leave nothing behind')
 
+  // A pass-through folder blends with what lies below it, inside a part and in the finished picture.
+  const shade = (name, box, extra) => ({ name, box, blend: 'mul ', paint: solid(128, 128, 128, 255), ...extra })
+  const skin = (box) => ({ name: 'skin', box, paint: solid(250, 200, 180, 255) })
+  const passing = psd(
+    [
+      { name: '</>', section: 3 },
+      skin([8, 8, 24, 24]),
+      { name: '</>', section: 3, key: 'pass' },
+      shade('shadow', [8, 8, 12, 24]),
+      { name: 'shading', section: 1, key: 'pass' },
+      { name: 'face', section: 1, key: 'norm' },
+      // Nothing lies below it inside the part, so the part only keeps its paint.
+      { name: '</>', section: 3 },
+      shade('dim', [40, 2, 10, 10]),
+      { name: 'hair_front', section: 1, key: 'pass', blend: 'pass' },
+    ],
+    flat
+  )
+  save('pass.psd', passing)
+  const fifth = run('pass.psd', 'pass')
+  assert.equal(fifth.status, 0, fifth.stderr)
+  const pass = await read('pass')
+  assert.deepEqual(pass.names, ['face', 'hair_front'])
+  near(pass.at('face', 10, 10), [125, 100, 90, 255], 'A multiply layer in a pass-through folder finds the skin below it')
+  near(pass.at('face', 25, 10), [250, 200, 180, 255], 'Skin beside the shadow')
+  near(pass.at('hair_front', 44, 6), [128, 128, 128, 255], 'A part with nothing below its multiply layer keeps its paint')
+  // With a mode of its own a folder stays isolated.
+  save('own.psd', psd([{ name: '</>', section: 3 }, skin([8, 8, 24, 24]), { name: '</>', section: 3 }, shade('shadow', [8, 8, 12, 24]), { name: 'shading', section: 1, key: 'norm' }, { name: 'face', section: 1, key: 'norm' }], flat))
+  assert.equal(run('own.psd', 'own').status, 0)
+  near((await read('own')).at('face', 10, 10), [128, 128, 128, 255], 'An isolated folder does not see the skin')
+
+  // Opacity and mask of a pass-through folder take over part of what its content does to the picture.
+  const ground = { name: 'ground', box: [0, 0, W, H], paint: solid(200, 100, 50, 255) }
+  save(
+    'fade.psd',
+    psd(
+      [
+        ground,
+        { name: '</>', section: 3 },
+        shade('a', [0, 0, 32, 24]),
+        { name: 'faint', section: 1, key: 'pass', blend: 'pass', opacity: 128 },
+        { name: '</>', section: 3 },
+        shade('b', [0, 24, 32, 24]),
+        { name: 'cut', section: 1, key: 'pass', blend: 'pass', mask: { box: [0, 24, 32, 24], at: (x) => (x < 16 ? 255 : 0) } },
+      ],
+      solid(255, 255, 255, 255),
+      { real: 0 }
+    )
+  )
+  assert.equal(run('fade.psd', 'fade').status, 0)
+  const fade = await pixels(fs.readFileSync(path.join(cwd, 'fade/painting.png')))
+  near(fade.at(10, 10), [150, 75, 38, 255], 'Half opacity on a pass-through folder')
+  near(fade.at(10, 30), [100, 50, 25, 255], 'Inside the mask of a pass-through folder')
+  near(fade.at(20, 30), [200, 100, 50, 255], 'Outside the mask of a pass-through folder')
+  near(fade.at(40, 10), [200, 100, 50, 255], 'Beside the folder')
+
+  // Fill opacity hides paint like opacity does. Effects are not touched by it, so those stay listed as left out.
+  const guide = { name: 'guide', box: [8, 8, 20, 32], paint: solid(255, 0, 0, 255), tags: [['iOpa', [0, 0, 0, 0]]] }
+  save(
+    'fill.psd',
+    psd(
+      [
+        { name: '</>', section: 3 },
+        skin([8, 8, 40, 32]),
+        guide,
+        { name: 'face', section: 1 },
+        { name: 'blush_L', box: [40, 10, 8, 8], paint: solid(250, 90, 110, 255), opacity: 200, tags: [['iOpa', [128]]] },
+      ],
+      flat
+    )
+  )
+  const sixth = run('fill.psd', 'fill')
+  assert.equal(sixth.status, 0, sixth.stderr)
+  near((await read('fill')).at('face', 10, 10), [250, 200, 180, 255], 'Paint with a fill opacity of 0 is gone')
+  near((await read('fill')).at('blush_L', 42, 12), [250, 90, 110, 100], 'Fill opacity multiplies with layer opacity')
+
+  // OpenRaster stacks are isolated unless they say auto.
+  const raster = (inner) =>
+    zip([
+      ['mimetype', Buffer.from('image/openraster'), true],
+      ['stack.xml', Buffer.from(`<image version="0.0.3" w="${W}" h="${H}"><stack>${inner}</stack></image>`)],
+      ['data/ground.png', png('#c86432', W, H)],
+      ['data/skin.png', png('#fac8b4', 24, 24)],
+      ['data/shade.png', png('#808080', 12, 24)],
+    ])
+  const shaded = (isolation) =>
+    `<stack name="face"><stack name="shading"${isolation}><layer name="shadow" src="data/shade.png" x="8" y="8" composite-op="svg:multiply"/></stack>` +
+    '<layer name="skin" src="data/skin.png" x="8" y="8"/></stack>'
+  for (const [name, isolation, want] of [
+    ['auto', ' isolation="auto" composite-op="svg:src-over"', [125, 100, 90, 255]],
+    ['isolate', ' isolation="isolate"', [128, 128, 128, 255]],
+    ['unspecified', '', [128, 128, 128, 255]],
+  ]) {
+    save(name + '.ora', raster(shaded(isolation)))
+    const done = run(name + '.ora', 'ora-' + name)
+    assert.equal(done.status, 0, done.stderr)
+    near((await read('ora-' + name)).at('face', 10, 10), want, 'OpenRaster stack with isolation ' + name)
+  }
+  save('half.ora', raster('<stack name="tint" isolation="auto" opacity="0.5"><layer name="a" src="data/shade.png" x="0" y="0" composite-op="svg:multiply"/></stack><layer name="ground" src="data/ground.png"/>'))
+  assert.equal(run('half.ora', 'half').status, 0)
+  const half = await pixels(fs.readFileSync(path.join(cwd, 'half/painting.png')))
+  near(half.at(5, 5), [150, 75, 38, 255], 'Opacity of a stack without isolation')
+  near(half.at(30, 5), [200, 100, 50, 255], 'Beside the stack')
+  // Every layer takes over the opacity by itself, and the blend mode of such a stack does not count.
+  const twice = '<layer name="a" src="data/shade.png" x="0" y="0"/>'.repeat(2)
+  save('each.ora', raster(`<stack name="tint" isolation="auto" opacity="0.5" composite-op="svg:multiply">${twice}</stack><layer name="ground" src="data/ground.png"/>`))
+  assert.equal(run('each.ora', 'each').status, 0)
+  near((await pixels(fs.readFileSync(path.join(cwd, 'each/painting.png')))).at(5, 5), [146, 121, 109, 255], 'Opacity goes to each layer of an open stack')
+
+  // A layer picture may exceed the canvas up to its own limit, in the kit and in the studio alike.
+  const header = (w, h) => {
+    const chunk = Buffer.alloc(33)
+    chunk.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52])
+    chunk.writeUInt32BE(w, 16)
+    chunk.writeUInt32BE(h, 20)
+    chunk.set([8, 6, 0, 0, 0], 24)
+    return chunk
+  }
+  const longer = (picture) =>
+    zip([
+      ['mimetype', Buffer.from('image/openraster'), true],
+      ['stack.xml', Buffer.from(`<image version="0.0.3" w="${W}" h="${H}"><stack><layer name="face" src="data/wide.png" x="-2000" y="4"/></stack></image>`)],
+      ['data/wide.png', picture],
+    ])
+  const wide = longer(png('#fac8b4', 5000, 6))
+  save('wide.ora', wide)
+  const seventh = run('wide.ora', 'wide')
+  assert.equal(seventh.status, 0, seventh.stderr)
+  near((await read('wide')).at('face', 30, 6), [250, 200, 180, 255], 'A layer wider than the canvas limit')
+  const refusals = [longer(header(9000, 2)), longer(header(7000, 7000))]
+  refusals.forEach((bytes, i) => save('huge' + i + '.ora', bytes))
+  for (const i of refusals.keys()) {
+    const refused = run('huge' + i + '.ora', 'huge' + i)
+    assert.notEqual(refused.status, 0)
+    assert.match(refused.stderr, /larger than 8192 pixels per side or 40 million pixels/)
+  }
+
   // In the studio the finished picture starts a commission.
   const p = await open()
   const project = async () => {
@@ -289,6 +427,9 @@ export async function checkLayered(kit, folder, open) {
   const take = (await project()).takes.at(-1),
     found = new Map()
   assert.equal(take.name, 'Retouched.layers.json')
+  // The kit lists its folder by name. A later take of the same file has to line up with this one.
+  const order = take.layers.map((layer) => layer.name)
+  assert.deepEqual(order, [...order].sort(), 'Layers of a PSD come in the order of their names')
   for (const layer of take.layers) {
     const image = await png64(layer.png)
     assert.deepEqual([image.w, image.h], [layer.w, layer.h])
@@ -308,6 +449,52 @@ export async function checkLayered(kit, folder, open) {
   await p.setInputFiles('#inputProof', { name: 'Cut.psd', mimeType: '', buffer: file.subarray(0, 3000) })
   await p.locator('#toast', { hasText: 'damaged or incomplete' }).waitFor()
   assert.equal(await p.innerText('#sceneTitle'), 'Flat.png')
+
+  // Layers that belong to no part keep opacity, mask, folder opacity and clipping.
+  const grey = solid(200, 200, 200, 255)
+  const loose = psd(
+    [
+      { name: 'glow', box: [36, 8, 16, 16], paint: solid(255, 0, 0, 255), opacity: 25 },
+      { name: 'masked', box: [36, 28, 16, 16], paint: solid(0, 0, 255, 255), mask: { box: [36, 28, 16, 16], at: (x) => (x < 44 ? 255 : 0) } },
+      { name: '</>', section: 3 },
+      { name: 'inner', box: [4, 30, 10, 10], paint: solid(0, 160, 0, 255) },
+      { name: 'soft', section: 1, opacity: 128 },
+      { name: 'base', box: [8, 8, 16, 16], paint: grey },
+      { name: 'dusk', box: [8, 8, 32, 16], blend: 'mul ', clip: 1, paint: solid(128, 128, 128, 255) },
+    ],
+    flat
+  )
+  // The overview shows such a layer as the picture does, not as raw paint.
+  save('loose.psd', loose)
+  const eighth = run('loose.psd', 'loose')
+  assert.equal(eighth.status, 0, eighth.stderr)
+  // Five layers hold paint. The glow is the lowest, so it is the fifth cell, and its middle is at 100, 118.
+  const cell = (await pixels(fs.readFileSync(path.join(cwd, 'loose/sheet-1.png')))).at(4 * 200 + 100, 118)
+  assert.ok(cell[1] > 100, 'A faint layer looks faint on the sheet: ' + cell)
+  await p.setInputFiles('#inputProof', { name: 'Loose.psd', mimeType: '', buffer: loose })
+  await p.waitForFunction(() => document.querySelector('#sceneTitle').textContent === 'Loose.layers.json')
+  const loosened = new Map()
+  for (const layer of (await project()).takes.at(-1).layers) loosened.set(layer.name.replace(/^layer_\d+_|\.png$/g, ''), { ...layer, image: await png64(layer.png) })
+  assert.deepEqual([...loosened.keys()].sort(), ['base', 'glow', 'inner', 'masked'], 'Clipped shading goes into its layer')
+  const sample = (name, x, y) => {
+    const { x: left, y: top, w, h, image } = loosened.get(name)
+    return x < left || y < top || x >= left + w || y >= top + h ? [0, 0, 0, 0] : image.at(x - left, y - top)
+  }
+  near(sample('glow', 40, 12), [255, 0, 0, 25], 'The opacity of an unnamed layer')
+  near(sample('masked', 38, 30), [0, 0, 255, 255], 'Unnamed layer inside its mask')
+  near(sample('masked', 48, 30), [0, 0, 0, 0], 'Unnamed layer outside its mask')
+  near(sample('inner', 6, 32), [0, 160, 0, 128], 'The opacity of the folder around an unnamed layer')
+  near(sample('base', 12, 12), [100, 100, 100, 255], 'Shading clipped to an unnamed layer')
+  near(sample('base', 30, 12), [0, 0, 0, 0], 'Clipped shading ends with its layer')
+
+  // Layer pictures have a limit of their own in the studio too, and it is the same as in the kit.
+  await p.setInputFiles('#inputProof', { name: 'Long.ora', mimeType: '', buffer: wide })
+  await p.waitForFunction(() => document.querySelector('#sceneTitle').textContent === 'Long.layers.json')
+  for (const bytes of refusals) {
+    await p.setInputFiles('#inputProof', { name: 'Huge.ora', mimeType: '', buffer: bytes })
+    await p.locator('#toast', { hasText: 'larger than 8192 pixels per side or 40 million pixels' }).waitFor()
+    assert.equal(await p.innerText('#sceneTitle'), 'Long.layers.json')
+  }
   await p.close()
   console.log('PASS · PSD and OpenRaster files give the kit and the studio the same named parts, with masks, folders and shading')
 }
