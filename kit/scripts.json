@@ -1,6 +1,7 @@
 {
   "handoff": "node tools/handoff.mjs",
   "cutout": "node tools/cutout.mjs",
+  "enlarge": "node tools/enlarge.mjs",
   "build": "node tools/bundle.mjs",
   "rig": "node tools/rig.mjs",
   "refine": "node tools/refine.mjs",
