@@ -35,14 +35,17 @@ export function pacing(now) {
     button.setAttribute('aria-expanded', open)
   }
   // A new start past the old end, or the reverse, drops the edge it crossed.
+  // Both edges use the times on display. Count their distance in whole steps
+  // of 0.01 s, because 4.1 - 4 is slightly less than 0.1 for a computer.
+  const short = () => Math.round((to - from) * 100) < 10
   function mark(edge) {
-    const s = now()
+    const s = Math.round(now() * 100) / 100
     if (edge === 'from') {
       from = Math.min(s, duration - 0.1)
-      if (to - from < 0.1) to = duration
+      if (short()) to = duration
     } else {
       to = Math.max(s, 0.1)
-      if (to - from < 0.1) from = 0
+      if (short()) from = 0
     }
     render()
   }

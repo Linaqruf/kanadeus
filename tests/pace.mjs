@@ -22,6 +22,38 @@ export async function checkPace(p, png) {
   await p.waitForFunction(() => document.querySelector('#type').textContent === 'Your scene')
   const time = async () => Number(await p.inputValue('#scrub'))
   const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.06, actual + ' should be near ' + expected)
+  await p.click('#pace')
+  // The shortest loop keeps the start that was set, all along the scene.
+  const moved = await p.evaluate(async () => {
+    const scrub = document.querySelector('#scrub')
+    const mark = (hundredths, edge) => {
+      scrub.value = (hundredths / 100).toFixed(2)
+      scrub.dispatchEvent(new Event('input'))
+      document.querySelector(edge).click()
+    }
+    const time = (hundredths) => '0:' + (hundredths / 100).toFixed(2).padStart(5, '0')
+    const wrong = []
+    for (let at = 0; at <= 990; at += 7) {
+      // Each step draws the rig. Let a computer without graphics hardware keep up.
+      await new Promise(requestAnimationFrame)
+      document.querySelector('#loopClear').click()
+      mark(at, '#loopFrom')
+      mark(at + 10, '#loopTo')
+      const range = document.querySelector('#loopRange').textContent
+      if (range !== time(at) + ' – ' + time(at + 10)) wrong.push(range)
+    }
+    return wrong
+  })
+  assert.deepEqual(moved, [], 'The start stays where it was set')
+  // One step less is too short.
+  await p.fill('#scrub', '4')
+  await p.click('#loopFrom')
+  await p.fill('#scrub', '4.09')
+  await p.click('#loopTo')
+  assert.equal(await p.innerText('#loopRange'), '0:00.00 – 0:04.09')
+  await p.click('#loopClear')
+  await p.click('#pace')
+
   // Frames only pass inside runFor, however busy the machine is.
   await p.clock.install()
   await p.clock.pauseAt(Date.now() + 60000)
@@ -51,7 +83,17 @@ export async function checkPace(p, png) {
   await p.fill('#scrub', '2')
   await p.click('#loopTo')
   assert.equal(await p.innerText('#loopRange'), '0:00.00 – 0:02.00')
+  // Pausing stops between two steps. The section uses the times on display.
   await p.click('#loopClear')
+  near(await play(4, 123), 4.12)
+  const shown = await p.innerText('#timer')
+  // The paused test clock can keep Playwright waiting for a still button.
+  const press = (id) => p.locator(id).evaluate((b) => b.click())
+  await press('#loopFrom')
+  await p.fill('#scrub', String(Number((Number(shown.slice(2)) + 0.1).toFixed(2))))
+  await press('#loopTo')
+  assert.ok((await p.innerText('#loopRange')).startsWith(shown + ' – '), 'The start is the time on display')
+  await press('#loopClear')
   assert.equal(await p.innerText('#loopRange'), 'Whole scene')
   near(await play(9.8, 1000), 0.8)
 
