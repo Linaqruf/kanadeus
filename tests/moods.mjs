@@ -50,7 +50,7 @@ const stroke = Array.from({ length: 7 }, (_, i) => {
 })
 const ears = ['swing_hair_back__10EarR', 'swing_hair_back__11EarL']
 const faces = `export const repertoire = { faces: {
-  angry: { MouthForm: -0.7 }, wink: { EyeLOpen: 0 }, smug: { MouthForm: 0.4 }, sad: { MouthForm: -1 }
+  cross: { MouthForm: -0.7 }, left_shut: { EyeLOpen: 0 }, cheeky: { MouthForm: 0.4 }, gloomy: { MouthForm: -1 }
 }, scenes: { Look: { intent: 'She looks aside.', play: (t) => ({ AngleX: 8 * Math.sin((Math.PI * t) / 5) }) } } }
 `
 const tail = 'ParamDetail_20Tail'
@@ -79,7 +79,7 @@ export async function checkMoods(offline, library, browser) {
       'cat',
       art(false, 16) +
         faces +
-        named({ tails: { swing_body__20Tail: stroke }, ears, faces: { smug: 'happy' } }) +
+        named({ tails: { swing_body__20Tail: stroke }, ears, faces: { cheeky: 'happy' } }) +
         "moods.scene = (t) => (t < 5 ? 'calm' : { calm: 0.5, sad: 0.5 })\n" +
         'export const scene = (t) => ({ AngleX: 5 * Math.sin((Math.PI * t) / 5), Detail_20TailCurl: 0.25 })\n'
     ),
@@ -232,12 +232,14 @@ export async function checkMoods(offline, library, browser) {
   assert.ok(far(inner(-1)[3], inner(0)[3]) > 15, 'Paint that follows an ear moves with it')
 
   // One loop per expression. Clips close without a jump.
-  assert.deepEqual(cat.report.moods.faces, {
-    smile: 'happy', laugh: 'happy', surprised: 'surprised', relieved: 'calm', angry: 'annoyed', wink: 'calm', smug: 'happy', sad: 'sad',
-  })
-  assert.match(cat.stdout, /Moods cat · .*angry → annoyed/)
+  // The generator may bring more faces of its own.
+  const expected = {
+    smile: 'happy', laugh: 'happy', surprised: 'surprised', relieved: 'calm', cross: 'annoyed', left_shut: 'calm', cheeky: 'happy', gloomy: 'sad',
+  }
+  for (const [face, mood] of Object.entries(expected)) assert.equal(cat.report.moods.faces[face], mood, face)
+  assert.match(cat.stdout, /Moods cat · .*cross → annoyed/)
   const { loops } = cat.rig
-  for (const id of ['Idle', 'Listening', 'Thinking', 'smile', 'angry', 'wink', 'smug', 'sad']) {
+  for (const id of ['Idle', 'Listening', 'Thinking', 'smile', 'cross', 'left_shut', 'cheeky', 'gloomy']) {
     const [clip] = loops[id],
       own = clip.curves.filter((c) => c.parameter.startsWith('ParamDetail_'))
     assert.equal(own.length, 6, id + ' needs four tail curves and two ear curves')
@@ -248,7 +250,7 @@ export async function checkMoods(offline, library, browser) {
   }
   assert.equal(loops.relieved, undefined, 'A calm expression keeps the idle loop')
   const last = (id, parameter) => loops[id][0].curves.find((c) => c.parameter === parameter).keys.map(([, v]) => v)
-  assert.ok(Math.max(...last('wink', 'ParamDetail_11EarLPose')) <= -0.7 && Math.max(...last('wink', 'ParamDetail_10EarRPose')) > -0.1, 'A wink takes the ear on its side')
+  assert.ok(Math.max(...last('left_shut', 'ParamDetail_11EarLPose')) <= -0.7 && Math.max(...last('left_shut', 'ParamDetail_10EarRPose')) > -0.1, 'A wink takes the ear on its side')
   assert.notEqual(dog.rig.loops.smile[0].duration, loops.smile[0].duration, 'A dog wags where a cat holds still')
 
   // A scene keeps the tail alive, and its own values win.
@@ -274,7 +276,7 @@ export async function checkMoods(offline, library, browser) {
     return Math.max(...seen) - Math.min(...seen)
   }
   assert.ok(watch(1, 5000) > 0.8, 'The idle tail sweeps')
-  assert.ok(motion.setLoop('angry'))
+  assert.ok(motion.setLoop('cross'))
   watch(5000, 6500)
   assert.ok(store.get('ParamDetail_10EarRPose') < -0.75 && store.get('ParamDetail_11EarLPose') < -0.75)
 
@@ -294,11 +296,11 @@ export async function checkMoods(offline, library, browser) {
         [low, high]
       )
     assert.ok((await ear()) > -0.45)
-    await page.selectOption('#emotion', 'angry')
+    await page.selectOption('#emotion', 'cross')
     await reach(-0.82, -0.78)
     await page.selectOption('#emotion', 'relieved')
     await reach(-0.05, 0.05)
-    await page.selectOption('#emotion', 'sad')
+    await page.selectOption('#emotion', 'gloomy')
     await reach(-0.67, -0.63)
     await page.click('#home')
     await reach(-0.05, 0.05)
