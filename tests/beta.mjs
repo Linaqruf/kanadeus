@@ -9,9 +9,15 @@ import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import { checkStorage } from './storage.mjs'
 import { configuredPort } from '../local/server.mjs'
+import { checkPace } from './pace.mjs'
+import { checkNotice } from './notice.mjs'
+import { checkReach } from './reach.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
+import { checkCompare } from './compare.mjs'
 import { chromium } from 'playwright-core'
+import { checkNotes } from './notes.mjs'
 import { createCanvas } from '@napi-rs/canvas'
+import { checkVideo } from './video.mjs'
 const root = path.resolve(process.argv[2] || (process.platform === 'linux' ? 'dist/linux' : 'dist/windows'))
 const notices = ['LICENSE', 'NOTICE', 'IKI-LICENSE.txt']
 const linux = fs.existsSync(path.join(root, 'start-kanadeus.sh'))
@@ -808,6 +814,7 @@ try {
   console.log(
     'PASS · self-review repair reuses existing folder and carries feedback without a second tool kit'
   )
+  await checkCompare(await open(url('Studio.html'), 1366, 768), png)
   // A square portrait arrives for a taller original. A pin on the blue line
   // must reach that same line in the artist's preview, even with margins.
   const cropped = await open(url('Studio.html'), 1366, 768)
@@ -865,6 +872,7 @@ try {
   assert.equal(blue, 255)
   await cropped.close()
   console.log('PASS · portrait feedback retains the exact detail across aspect ratios')
+  await checkPace(await open(url('Studio.html'), 1366, 768), png)
   const local = await serve({ root: path.join(library, 'orders'), port: 0 })
   server = local.server
   const reopen = (home, folder = root, port = server.address().port, flags = []) => promisify(execFile)(process.execPath, [...flags, path.join(folder, 'start.mjs'), '--open'], {
@@ -1069,10 +1077,14 @@ try {
   console.log(
     'PASS · interrupted delivery stays pending, retries once and reopens with the correct take'
   )
+  await checkNotes(await open(url('Studio.html'), 1366, 768), png)
   await checkFork(client, readJSON)
+  await checkVideo(await open(url('Studio.html'), 1366, 768), png)
   await checkConflict(local.url)
   await checkOutfits(browser, offline, library)
+  await checkReach(await open(url('Studio.html'), 1366, 768), png)
   await checkJourney(local.url, painting, layers)
+  await checkNotice(await open(local.url, 1366, 768), png)
   assert.deepEqual(errors, [])
   console.log(
     'PASS · local desktop, compact lesson, Redraw request, agent ticket, restored library and no external browser requests'
