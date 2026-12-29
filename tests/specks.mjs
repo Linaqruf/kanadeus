@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
 import { createCanvas } from '@napi-rs/canvas'
 
 const run = promisify(execFile)
@@ -57,5 +58,23 @@ export async function checkLoosePaint(kit, folder) {
     assert.match(stderr, /Check this first:\r?\nLoose paint in body: 1 piece, 6 px near 236,60\./, 'Name the trace when the build fails')
     return true
   })
+
+  // A layer of grain: far more loose dots than a spread into Math.max can take (about 125 000), and still quick.
+  const { loosePaint } = await import(pathToFileURL(path.join(cwd, 'src/rig.js')).href)
+  const side = 1000,
+    grain = new Uint8Array(side * side * 4)
+  for (let y = 0; y < 100; y++) for (let x = 0; x < 100; x++) grain[(y * side + x) * 4 + 3] = 255
+  let dots = 0
+  for (let y = 110; y < side && dots < 150000; y += 2)
+    for (let x = 0; x < side && dots < 150000; x += 2, dots++) grain[(y * side + x) * 4 + 3] = 255
+  assert.equal(dots, 150000)
+  const began = Date.now(),
+    trace = loosePaint(grain, side, { x: 0, y: 0, w: side, h: side })
+  assert.deepEqual(
+    { pieces: trace.pieces, pixels: trace.pixels, boxGrowth: trace.boxGrowth },
+    { pieces: 150000, pixels: 150000, boxGrowth: 6983 },
+    'Every dot is named and the box grows from 100 x 100 to the grain'
+  )
+  assert.ok(Date.now() - began < 5000, 'Naming 150 000 dots took ' + (Date.now() - began) + ' ms')
   console.log('PASS · the builder names loose paint, its place and how far it enlarges the layer')
 }

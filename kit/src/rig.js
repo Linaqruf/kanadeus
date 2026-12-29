@@ -458,10 +458,23 @@ export function loosePaint(pixels, width, { x, y, w, h }) {
   // Freckles and other sets of similar marks stay. Only a trace beside a much larger shape counts.
   const loose = all.filter((p) => p.size * 50 < largest && p.size < Math.max(12, largest * 0.002))
   if (!loose.length) return null
-  const kept = all.filter((p) => !loose.includes(p))
-  const area = (set) =>
-    (Math.max(...set.map((p) => p.x1)) - Math.min(...set.map((p) => p.x0)) + 1) *
-    (Math.max(...set.map((p) => p.y1)) - Math.min(...set.map((p) => p.y0)) + 1)
+  // A set and a loop: a layer of grain has hundreds of thousands of pieces, too many to search a list or to spread
+  // into Math.max.
+  const dots = new Set(loose),
+    kept = all.filter((p) => !dots.has(p))
+  const area = (set) => {
+    let x0 = Infinity,
+      x1 = -Infinity,
+      y0 = Infinity,
+      y1 = -Infinity
+    for (const p of set) {
+      x0 = Math.min(x0, p.x0)
+      x1 = Math.max(x1, p.x1)
+      y0 = Math.min(y0, p.y0)
+      y1 = Math.max(y1, p.y1)
+    }
+    return (x1 - x0 + 1) * (y1 - y0 + 1)
+  }
   return {
     pieces: loose.length,
     pixels: loose.reduce((sum, p) => sum + p.size, 0),
