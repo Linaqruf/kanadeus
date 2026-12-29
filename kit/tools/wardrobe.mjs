@@ -20,6 +20,14 @@ export function dress(base, other, label) {
     if (!q || q.min !== p.min || q.max !== p.max || q.default !== p.default)
       throw Error('Both takes need the same controls. Check ' + p.id + '.')
   }
+  // The first clothes disappear completely, so the second take has to bring its own limbs and answer to the same
+  // controls. Only an accessory may be missing, and an outfit joined before belongs to the first take alone.
+  const answers = new Set(other.parameters.map((p) => p.id)),
+    brings = new Set(other.parts.map((p) => p.id))
+  for (const { id } of base.parts)
+    if (/^(arm|leg)_[LR]$/.test(id) && !brings.has(id)) throw Error('The second take has no ' + id + '. Paint both outfits with the same limbs.')
+  for (const { id } of base.parameters)
+    if (!answers.has(id) && !/^Param(Swap_Outfit|Detail)_/.test(id)) throw Error('Both takes need the same controls. Check ' + id + '.')
   const next = structuredClone(base)
   const clothes = structuredClone(other.parts.filter((p) => worn.test(p.id))),
     ids = new Set(clothes.map((p) => p.id))

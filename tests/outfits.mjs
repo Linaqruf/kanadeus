@@ -54,6 +54,21 @@ export async function checkOutfits(browser, kit, folder) {
   const info = JSON.parse(fs.readFileSync(path.join(cwd, 'both/inspection.json'), 'utf8'))
   assert.ok(info.layers.some((l) => l.role === 'face') && info.parameters.includes('ParamSwap_Outfit_Dress'), 'Keep the crops for the review')
   assert.match(run('tools/wardrobe.mjs', 'both', 'dress', 'again', 'dress').stderr, /already has/)
+  // The clothes of the first take are hidden, so the second one may not lack a limb or a control.
+  const { dress: join } = await import(pathToFileURL(path.join(cwd, 'tools/wardrobe.mjs')).href),
+    take = (name) => JSON.parse(fs.readFileSync(path.join(cwd, name, 'character.iki'), 'utf8')),
+    lacking = (parts, controls) => {
+      const rig = take('dress')
+      rig.parts = rig.parts.filter((p) => !parts.test(p.id))
+      rig.parameters = rig.parameters.filter((p) => !controls.test(p.id))
+      return rig
+    }
+  assert.throws(() => join(take('shirt'), lacking(/^(arm|forearm|elbow)_R$/, /^$/), 'Dress'), /second take has no arm_R/)
+  assert.throws(() => join(take('shirt'), lacking(/^$/, /^ParamStance$/), 'Dress'), /same controls\. Check ParamStance/)
+  const trimmed = take('shirt')
+  trimmed.parameters.push({ id: 'ParamDetail_Ribbon', name: 'Ribbon', min: -1, max: 1, default: 0 })
+  assert.ok(join(trimmed, take('dress'), 'Dress'), 'The second outfit may go without a ribbon')
+  assert.ok(join(take('both'), take('shirt'), 'Again'), 'A third outfit may follow')
   // One torso carries the head and both outfits, and every leg starts at the same hips. The order must not matter.
   assert.equal(run('tools/wardrobe.mjs', 'dress', 'shirt', 'reverse', 'Shirt').status, 0)
   for (const [take, label] of [['both', '__dress'], ['reverse', '__shirt']]) {

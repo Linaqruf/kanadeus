@@ -256,7 +256,7 @@ Redraw approved new surfaces on editable layers and preserve the original contro
 One rig can wear several outfits. Pose, controls and springs stay the same, only the clothes change. This step is experimental.
 
 1. Build the first outfit as a normal take. Use `body`, `arm_L`, `arm_R`, both legs and the shoes, so the clothes can follow the joints.
-2. Build the second outfit as its own take on the same canvas, with the same head layers and the same set of roles. Register its shoulders, elbows, wrists, hips and ankles to the first one. Move each sleeve or trouser leg with its limb. One scale for the whole outfit rarely fits.
+2. Build the second outfit as its own take on the same canvas, with the same head layers and the same set of roles. Register its shoulders, elbows, wrists, hips and ankles to the first one. Move each sleeve or trouser leg with its limb. One scale for the whole outfit rarely fits. An accessory such as a ribbon may be on the first outfit alone.
 3. Join them with `npm run outfit -- take-01 take-02 take-both Sweater`. Repeat it with `take-both` as the first take to add a third outfit.
 
 - Paint each outfit complete, with the skin it leaves bare. The clothes of the other outfit are hidden, so a wide sweater or skirt keeps its own silhouette and nothing below has to fit into it.
