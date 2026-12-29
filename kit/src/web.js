@@ -69,6 +69,7 @@ function transition(next) {
   $('motion').value = ''
   $('emotion').value = ''
 }
+let settling
 let face, closeCamera, starting, told
 // A mouth painted as one closed line only stretches when it should open. It keeps smiling instead.
 const speaks = () => model.parts.some((p) => p.id === 'mouth_inner' || p.id === 'mouth_open')
