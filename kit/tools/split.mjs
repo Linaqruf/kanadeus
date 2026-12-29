@@ -74,10 +74,32 @@ function reach(start, w, h) {
       r[i] = Math.max(r[i], (x < w - 1 ? r[i + 1] : 0) - 1, (y < h - 1 ? r[i + w] : 0) - 1)
   return r.map((v) => (v > 0 ? 1 : 0))
 }
+// The visible paint that hangs together with a sample where test is true.
+function touching(ref, w, h, test) {
+  const seen = new Uint8Array(w * h),
+    stack = new Int32Array(w * h)
+  let top = 0
+  for (let i = 0; i < seen.length; i++)
+    if (ref[i] >>> 24 && test(i)) {
+      seen[i] = 1
+      stack[top++] = i
+    }
+  while (top) {
+    const i = stack[--top],
+      x = i % w
+    for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
+      if (j >= 0 && j < seen.length && !seen[j] && ref[j] >>> 24) {
+        seen[j] = 1
+        stack[top++] = j
+      }
+  }
+  return seen
+}
 // Grow the certain areas through the uncertain rim. Crossing a drawn edge is
 // expensive, so they meet there. Ink is cheaper for the part in front.
 function claim(ref, w, h, owner, near, rank) {
-  const cost = new Float32Array(owner.length).fill(Infinity),
+  const paper = rank.length - 1,
+    cost = new Float32Array(owner.length).fill(Infinity),
     done = new Uint8Array(owner.length),
     queue = []
   const put = (c, i) => (queue[Math.floor(c)] ??= []).push(i)
@@ -103,7 +125,11 @@ function claim(ref, w, h, owner, near, rank) {
       if (done[i] || Math.floor(cost[i]) !== b) continue
       done[i] = 1
       for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
-        if (j < 0 || j >= owner.length || done[j] || !near[me][j]) continue
+        if (j < 0 || j >= owner.length || done[j] || (near[me] && !near[me][j])) continue
+        // Empty ground is certain. Paint that touches it belongs to a part,
+        // also where the rough shape stops short of the drawn outline. Its
+        // color says nothing: an empty sample reads as black.
+        if (me === paper && !(ref[i] >>> 24) && ref[j] >>> 24) continue
         let edge = 0,
           darker = 0
         for (let k = 0; k < 24; k += 8) {
@@ -421,19 +447,27 @@ function follow(ref, w, h, owner, shape, k, paper) {
   }
   return out
 }
+// Every id names files in the output folder, alternates too. Folders on
+// Windows ignore case, so two ids that differ only in case would collide.
+function checkIds(parts) {
+  const ids = new Set()
+  for (const part of parts) {
+    if (!part || typeof part !== 'object') throw Error('Describe every part as an object with an id.')
+    const { id, color, ink, alternate } = part
+    if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(id) || ids.has(id.toLowerCase()))
+      throw Error('Give every part a unique id of letters, digits, _ and -. Check ' + id + '.')
+    if (color != null && !/^#[0-9a-f]{6}$/i.test(color)) throw Error('Use a #rrggbb color for ' + id + '.')
+    if (ink != null && typeof ink !== 'boolean') throw Error('Use true or false for the ink of ' + id + '.')
+    if (alternate != null && typeof alternate !== 'boolean') throw Error('Use true or false for the alternate of ' + id + '.')
+    ids.add(id.toLowerCase())
+  }
+}
 export function split(ref, w, h, { parts, slack = Math.max(3, Math.round(Math.max(w, h) / 110)) }) {
   if (!Array.isArray(parts) || parts.length < 2) throw Error('Describe at least two parts from back to front.')
   if (parts.length > 200) throw Error('Describe up to 200 parts.')
+  checkIds(parts)
   for (const v of [slack, ...parts.map((p) => p.slack ?? slack)])
     if (!Number.isInteger(v) || v < 1 || v > 60) throw Error('Use a slack from 1 to 60 pixels.')
-  const ids = new Set()
-  for (const { id, color, ink } of parts) {
-    if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(id) || ids.has(id.toLowerCase()))
-      throw Error('Give every part a unique id. Check ' + id + '.')
-    if (color != null && !/^#[0-9a-f]{6}$/i.test(color)) throw Error('Use a #rrggbb color for ' + id + '.')
-    if (ink != null && typeof ink !== 'boolean') throw Error('Use true or false for the ink of ' + id + '.')
-    ids.add(id.toLowerCase())
-  }
   const n = w * h,
     paper = parts.length,
     shapes = parts.map((p) => silhouette(p, w, h)),
@@ -454,7 +488,22 @@ export function split(ref, w, h, { parts, slack = Math.max(3, Math.round(Math.ma
     near.push(reach((i) => (top[i] === k ? Math.min(own, Math.max(3, wide[i] * 1.5)) + 1 : 0), w, h))
   }
   for (let i = 0; i < n; i++) if (!(ref[i] >>> 24)) owner[i] = paper
-  claim(ref, w, h, owner, near, [...parts.map((_, k) => (k + 1) / paper), 0])
+  // On an empty ground, paint that touches a shape is hardly ground, even
+  // where it lies beyond the rough edge. Only paint apart from every shape,
+  // such as a speck or a cast shadow on its own, can be paper.
+  const joined = ref.some((v) => !(v >>> 24)) ? touching(ref, w, h, (i) => top[i] !== paper || loose[i]) : null
+  if (joined) for (let i = 0; i < n; i++) if (joined[i] && owner[i] === paper) owner[i] = unknown
+  const rank = [...parts.map((_, k) => (k + 1) / paper), 0]
+  claim(ref, w, h, owner, near, rank)
+  let beyond = 0
+  if (joined) {
+    // What is still open lies too far out for any part. Give it to the part
+    // it touches instead of leaving a rim of it behind on the paper.
+    for (let i = 0; i < n; i++)
+      if (owner[i] === unknown) joined[i] && top[i] === paper ? beyond++ : (owner[i] = top[i])
+    claim(ref, w, h, owner, near.map(() => null), rank)
+    for (let i = 0; i < n; i++) if (owner[i] === unknown) beyond--
+  }
   for (let i = 0; i < n; i++) if (owner[i] === unknown) owner[i] = top[i]
 
   // The calm color of each part, without its rim and without loose ink.
@@ -558,20 +607,23 @@ export function split(ref, w, h, { parts, slack = Math.max(3, Math.round(Math.ma
   }
   const bare = new Float32Array(n * 3),
     under = new Uint8Array(n).fill(unknown),
-    continued = new Map()
+    continued = new Map(),
+    // The part below all lines. A line in front may cross one behind it, and
+    // a line has no calm color to compare with.
+    base = owner.slice()
   parts.forEach(({ id, ink }, k) => {
     if (!ink) return
     const values = []
     for (let i = 0; i < n; i++)
-      if (shapes[k][i] && owner[i] < k) values.push(contrast(i, owner[i]))
+      if (shapes[k][i] && owner[i] < k) values.push(contrast(i, base[i]))
     values.sort((a, b) => a - b)
     const strong = values[Math.floor(values.length * 0.98)] ?? 0
     if (strong < 24) throw Error('No ink stands out inside ' + id + '. Check its shape.')
     const core = new Uint8Array(n)
-    for (let i = 0; i < n; i++) if (shapes[k][i] && owner[i] < k && contrast(i, owner[i]) > strong * 0.45) core[i] = 1
+    for (let i = 0; i < n; i++) if (shapes[k][i] && owner[i] < k && contrast(i, base[i]) > strong * 0.45) core[i] = 1
     // Follow the strong core outwards into its soft edge. Compare with the paint
     // right beside the line, or a brow takes the shaded skin around it along.
-    const ground = beside(ref, w, h, core, (i) => shapes[k][i] && owner[i] < k)
+    const ground = beside(ref, w, h, core, (i) => shapes[k][i] && owner[i] < k && owner[i] === base[i])
     const off = (i, c) => ((ref[i] >>> (8 * c)) & 255) - ground[i * 3 + c]
     const way = [0, 0, 0]
     if (ground) for (let i = 0; i < n; i++) if (core[i]) for (let c = 0; c < 3; c++) way[c] += off(i, c)
@@ -579,7 +631,7 @@ export function split(ref, w, h, { parts, slack = Math.max(3, Math.round(Math.ma
     // Only a change towards the ink belongs to the line. The last ring takes the
     // faint tint of its rim, which would stay behind as a pale copy.
     const belongs = (i, ring) => {
-      if (!ground) return ring < 3 && contrast(i, owner[i]) > Math.max(10, strong * 0.1)
+      if (!ground) return ring < 3 && contrast(i, base[i]) > Math.max(10, strong * 0.1)
       if (ring === 3) return [0, 1, 2].some((c) => Math.abs(off(i, c)) > 5)
       return way.reduce((a, v, c) => a + (v / length) * off(i, c), 0) > Math.max(10, strong * 0.1)
     }
@@ -595,7 +647,7 @@ export function split(ref, w, h, { parts, slack = Math.max(3, Math.round(Math.ma
     for (let i = 0; i < n; i++) {
       if (!core[i]) continue
       if (ground) {
-        under[i] = owner[i]
+        under[i] = base[i]
         for (let c = 0; c < 3; c++) bare[i * 3 + c] = ground[i * 3 + c]
       }
       owner[i] = k
@@ -629,9 +681,10 @@ export function split(ref, w, h, { parts, slack = Math.max(3, Math.round(Math.ma
         painted++
       }
     }
+    if (!visible && !painted) throw Error('Nothing of ' + id + ' is visible or painted. Check its shape and order.')
     return { id, role, visible, painted, mask: visible && mask, hidden: painted && hidden }
   })
-  return { layers, owner, paper: ref.map((v, i) => (owner[i] === paper && v >>> 24 ? v : 0)) }
+  return { layers, owner, beyond, paper: ref.map((v, i) => (owner[i] === paper && v >>> 24 ? v : 0)) }
 }
 // One sheet to look at: who owns what, then every part with its hidden paint.
 function sheet(ref, w, h, { layers, owner }) {
@@ -724,30 +777,32 @@ export function grid({ ref, w, h }, [x, y, width, height] = [0, 0, w, h]) {
   return canvas.toBuffer('image/png')
 }
 export function saveSplit(source, plan, out) {
+  if (fs.existsSync(out)) throw Error('Choose a new folder for the parts.')
   const { ref, w, h } = read(source)
   if (!Array.isArray(plan.parts)) throw Error('List the parts from back to front.')
   checkBudget(plan.parts.length, 'parts')
   checkSize(w, h, plan.parts.length)
+  checkIds(plan.parts)
   // The inside of a mouth is not in the picture. Draw it in one flat color.
-  const extra = plan.parts.filter((p) => p.alternate),
-    result = split(ref, w, h, { ...plan, parts: plan.parts.filter((p) => !p.alternate) })
-  for (const p of extra)
-    if (!/^#[0-9a-f]{6}$/i.test(p.color ?? '')) throw Error('Give ' + p.id + ' a #rrggbb color.')
-  fs.mkdirSync(out)
-  fs.mkdirSync(path.join(out, 'masks'))
-  fs.mkdirSync(path.join(out, 'fills'))
+  const fills = new Map()
+  for (const part of plan.parts.filter((p) => p.alternate)) {
+    if (!/^#[0-9a-f]{6}$/i.test(part.color ?? '')) throw Error('Give ' + part.id + ' a #rrggbb color.')
+    const paint = silhouette(part, w, h, part.color)
+    if (!paint.some((v) => v >>> 24)) throw Error('Nothing of ' + part.id + ' lies inside the picture. Check its shape.')
+    fills.set(part.id, paint)
+  }
+  const result = split(ref, w, h, { ...plan, parts: plan.parts.filter((p) => !p.alternate) })
+  // Encode everything first. A failed run then leaves no folder that blocks the next one.
+  const files = new Map()
   const write = (name, pixels) => {
-    fs.writeFileSync(path.join(out, name), encode(w, h, pixels))
+    files.set(name, encode(w, h, pixels))
     return name
   }
   const found = new Map(result.layers.map((l) => [l.id, l]))
   const layers = plan.parts.map((part) => {
     const { id, role } = part,
       name = { id, ...(role ? { role } : {}) }
-    if (part.alternate) {
-      const paint = silhouette(part, w, h, part.color)
-      return { ...name, alternate: write('fills/' + id + '.png', paint) }
-    }
+    if (part.alternate) return { ...name, alternate: write('fills/' + id + '.png', fills.get(id)) }
     const { mask, hidden } = found.get(id)
     return {
       ...name,
@@ -756,11 +811,20 @@ export function saveSplit(source, plan, out) {
     }
   })
   const background = result.paper.some(Boolean) ? { background: write('paper.png', result.paper) } : {}
-  fs.writeFileSync(
-    path.join(out, 'manifest.json'),
-    JSON.stringify({ width: w, height: h, ...background, layers }, null, 2) + '\n'
-  )
-  fs.writeFileSync(path.join(out, 'check.png'), sheet(ref, w, h, result))
+  files.set('manifest.json', JSON.stringify({ width: w, height: h, ...background, layers }, null, 2) + '\n')
+  files.set('check.png', sheet(ref, w, h, result))
+  fs.mkdirSync(out)
+  try {
+    fs.mkdirSync(path.join(out, 'masks'))
+    fs.mkdirSync(path.join(out, 'fills'))
+    for (const [name, data] of files) fs.writeFileSync(path.join(out, name), data)
+  } catch (error) {
+    fs.rmSync(out, { recursive: true, force: true })
+    throw error
+  }
+  // On an empty ground, visible paint outside every part is not in the rig.
+  const transparent = ref.some((v) => !(v >>> 24))
+  result.stray = transparent ? result.paper.reduce((a, v) => a + (v ? 1 : 0), 0) : 0
   return result
 }
 if (started(import.meta.url)) {
@@ -772,7 +836,11 @@ if (started(import.meta.url)) {
     fs.writeFileSync(out, grid(read('reference.png'), area?.split(',').map(Number)))
     process.exit()
   }
-  const { layers } = saveSplit('reference.png', JSON.parse(fs.readFileSync(file, 'utf8')), out)
+  const { layers, stray, beyond } = saveSplit('reference.png', JSON.parse(fs.readFileSync(file, 'utf8')), out)
   for (const l of layers) console.log(l.id.padEnd(24), String(l.visible).padStart(9), 'visible', String(l.painted).padStart(9), 'painted')
+  if (beyond)
+    console.log(beyond + ' visible samples lay beyond the rough shapes and joined the part they touch. Check those edges.')
+  if (stray)
+    console.log(stray + ' visible samples touch no shape and stay in ' + path.join(out, 'paper.png') + '. Extend a shape if they belong to the character.')
   console.log('Look at ' + path.join(out, 'check.png') + '. Correct the shapes until every part is complete.')
 }

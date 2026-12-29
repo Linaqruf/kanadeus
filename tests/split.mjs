@@ -139,7 +139,112 @@ export async function checkSplit(kit, folder) {
     assert.ok(fs.existsSync(path.join(cwd, 'linked.png')), 'A linked folder must not turn the command into a no-op')
   }
   await checkLine(folder)
+  await checkEmptyGround(folder)
+  checkPlans(folder)
   console.log('PASS · one flat picture becomes an exact stack with clean edges, hidden paint and readable grid views')
+}
+// A cut out character on an empty ground. The rough face stops a few pixels
+// short of its black outline, which must still move with the face.
+async function checkEmptyGround(folder) {
+  const cwd = path.join(folder, 'split-empty')
+  fs.mkdirSync(cwd)
+  const art = createCanvas(size, size),
+    g = art.getContext('2d')
+  const disc = (r, color) => {
+    g.fillStyle = color
+    g.beginPath()
+    g.arc(180, 180, r, 0, 7)
+    g.fill()
+  }
+  disc(150, '#000000')
+  disc(144, '#f0c0a0')
+  g.fillStyle = '#3050a0'
+  g.fillRect(150, 230, 60, 40)
+  // A speck apart from the character stays on the paper.
+  g.fillStyle = '#000000'
+  g.fillRect(4, 4, 5, 5)
+  fs.writeFileSync(path.join(cwd, 'reference.png'), art.toBuffer('image/png'))
+  const ring = (r) => Array.from({ length: 48 }, (_, i) => [180 + r * Math.cos((i * Math.PI) / 24), 180 + r * Math.sin((i * Math.PI) / 24)])
+  const plan = { slack: 3, parts: [{ id: 'face', shapes: [ring(145)] }, { id: 'mouth', shapes: [[[150, 230], [210, 230], [210, 270], [150, 270]]] }] }
+  fs.writeFileSync(path.join(cwd, 'shapes.json'), JSON.stringify(plan))
+  const run = (tool, ...args) => spawnSync(process.execPath, [path.join(tools, tool), ...args], { cwd, encoding: 'utf8' })
+  const cut = run('split.mjs', 'shapes.json', 'parts-01')
+  assert.equal(cut.status, 0, cut.stderr)
+  const proof = run('cutout.mjs', 'parts-01', 'proof-01')
+  assert.equal(proof.status, 0, proof.stderr)
+  const load = async (name) => pixels(await loadImage(fs.readFileSync(path.join(cwd, 'parts-01', name))))
+  const paper = await load('paper.png'),
+    face = await load('masks/face.png'),
+    source = pixels(art)
+  let left = 0,
+    outline = 0,
+    kept = 0
+  for (let i = 0; i < size * size; i++) {
+    const x = i % size,
+      y = Math.floor(i / size),
+      d = Math.hypot(x + 0.5 - 180, y + 0.5 - 180)
+    if (paper[i * 4 + 3] && (x > 8 || y > 8)) left++
+    if (d < 144.5 || d > 152 || !source[i * 4 + 3]) continue
+    outline++
+    kept += face[i * 4 + 3] > 0
+  }
+  assert.equal(left, 0, left + ' samples of the outline stayed on the paper')
+  assert.equal(kept, outline, 'The face holds ' + kept + ' of ' + outline + ' outline samples')
+  // Say what stays behind on the paper, and where a shape fell short.
+  assert.match(cut.stdout, /^25 visible samples touch no shape and stay in .*paper\.png/m)
+  assert.match(cut.stdout, /^\d+ visible samples lay beyond the rough shapes and joined the part they touch/m)
+}
+// A plan that cannot be cut stops before any file exists and names the part.
+function checkPlans(folder) {
+  const cwd = path.join(folder, 'split-plans')
+  fs.mkdirSync(cwd)
+  const art = createCanvas(200, 200),
+    g = art.getContext('2d')
+  g.fillStyle = '#f0c0a0'
+  g.fillRect(20, 20, 160, 160)
+  g.strokeStyle = '#201010'
+  g.lineWidth = 4
+  for (const [a, b] of [[[50, 80], [150, 80]], [[50, 84], [150, 100]]]) {
+    g.beginPath()
+    g.moveTo(...a)
+    g.lineTo(...b)
+    g.stroke()
+  }
+  fs.writeFileSync(path.join(cwd, 'reference.png'), art.toBuffer('image/png'))
+  const face = { id: 'face', shapes: [[[20, 20], [180, 20], [180, 180], [20, 180]]] },
+    body = { id: 'body', shapes: [[[20, 150], [180, 150], [180, 180], [20, 180]]] },
+    inner = (id, shapes = [[[80, 130], [120, 130], [120, 140], [80, 140]]]) => ({ id, alternate: true, color: '#800000', shapes })
+  const run = (name, parts) => {
+    fs.writeFileSync(path.join(cwd, name + '.json'), JSON.stringify({ parts }))
+    return spawnSync(process.execPath, [path.join(tools, 'split.mjs'), name + '.json', 'out'], { cwd, encoding: 'utf8' })
+  }
+  const wrong = [
+    ['climb', [face, body, inner('../../outside')], /Check \.\.\/\.\.\/outside\./],
+    ['missing', [face, body, inner()], /Check undefined\./],
+    ['twice', [face, body, inner('body')], /Check body\./],
+    ['case', [face, body, inner('Face')], /Check Face\./],
+    ['points', [face, body, inner('mouth_inner', [[[1, 1], [2, 2]]])], /shape of mouth_inner at least three/],
+    ['beyond', [face, body, inner('mouth_inner', [[[500, 500], [520, 500], [520, 520]]])], /Nothing of mouth_inner lies inside the picture/],
+    ['hidden', [face, body, { id: 'hair', color: '#000000', shapes: [[[500, 500], [520, 500], [520, 520]]] }], /Nothing of hair is visible or painted/],
+  ]
+  for (const [name, parts, message] of wrong) {
+    const cut = run(name, parts)
+    assert.notEqual(cut.status, 0, name + ' must fail')
+    assert.match(cut.stderr, message)
+    assert.ok(!fs.existsSync(path.join(cwd, 'out')), name + ' left an output folder behind')
+  }
+  assert.deepEqual(fs.readdirSync(cwd).filter((f) => f.startsWith('outside')), [], 'A file was written outside the output folder')
+  // The corrected plan works in the same folder. Two crossing lines are fine.
+  const lines = [face, body, inner('mouth_inner'),
+    { id: 'lash_upper', ink: true, shapes: [[[45, 74], [155, 74], [155, 92], [45, 92]]] },
+    { id: 'lash_lower', ink: true, shapes: [[[45, 76], [155, 90], [155, 108], [45, 90]]] }]
+  const cut = run('fixed', lines)
+  assert.equal(cut.status, 0, cut.stderr)
+  const proof = spawnSync(process.execPath, [path.join(tools, 'cutout.mjs'), 'out', 'proof'], { cwd, encoding: 'utf8' })
+  assert.equal(proof.status, 0, proof.stderr)
+  const { layers } = JSON.parse(fs.readFileSync(path.join(cwd, 'out/manifest.json')))
+  assert.deepEqual(layers.map((l) => l.id), ['face', 'body', 'mouth_inner', 'lash_upper', 'lash_lower'])
+  assert.ok(layers.find((l) => l.id === 'lash_lower').mask, 'The line in front must keep its samples')
 }
 // Two strands cover a brow on shaded skin. It must continue below them.
 async function checkLine(folder) {
