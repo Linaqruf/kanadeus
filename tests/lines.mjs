@@ -5,7 +5,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
-import { compareLines } from '../kit/tools/line-check.mjs'
+import { compareLines, checkLines, lineFlags } from '../kit/tools/line-check.mjs'
 
 const run = promisify(execFile)
 const width = 480,
@@ -100,6 +100,43 @@ export async function checkPaintedLines(offline, library) {
   assert.deepEqual(pixel(mute.map, 240, 254), [225, 20, 30], 'Missing lines are red')
   assert.deepEqual(pixel(compareLines(flat(bare), painting).map, 240, 254), [235, 140, 0], 'Added lines are orange')
   assert.deepEqual(pixel(same.map, 240, 254), [0, 130, 160], 'Lines in both are teal')
+
+  // A flag names a sample of the line itself. The corner of its box is far from a diagonal or a ring.
+  const board = (...strokes) => {
+    const canvas = createCanvas(600, 800),
+      g = canvas.getContext('2d')
+    g.fillStyle = '#f4d0b0'
+    g.fillRect(0, 0, 600, 800)
+    g.strokeStyle = '#201010'
+    g.lineWidth = 3
+    for (const trace of strokes) {
+      g.beginPath()
+      trace(g)
+      g.stroke()
+    }
+    return canvas
+  }
+  const frame = (g) => (g.moveTo(40, 40), g.lineTo(560, 40))
+  const diagonal = (g) => (g.moveTo(60, 700), g.lineTo(540, 100))
+  const ring = (g) => g.arc(300, 400, 200, 0, 2 * Math.PI)
+  // Distance from a point to the stroke, in the pixels of a model twice as large as the picture.
+  const away = {
+    diagonal: ([x, y]) => Math.abs(600 * (x / 2 - 60) + 480 * (y / 2 - 700)) / Math.hypot(480, 600),
+    ring: ([x, y]) => Math.abs(Math.hypot(x / 2 - 300, y / 2 - 400) - 200),
+  }
+  for (const [name, stroke] of [['diagonal', diagonal], ['ring', ring]]) {
+    for (const [kind, from, to, list] of [['missing', [frame, stroke], [frame], 'lost'], ['added', [frame], [frame, stroke], 'extra']]) {
+      const titles = []
+      const found = checkLines({ canvas: { width: 1200, height: 1600 } }, board(...from), board(...to), (id, title, items) => titles.push(...items.map((item) => item.label)))
+      assert.equal(found[list].length, 1, `A ${kind} ${name} is one place`)
+      const [{ at, box }] = found[list]
+      assert.ok(at, 'The place names a point of the line')
+      assert.ok(away[name](at) < 6, `The ${kind} ${name} is named at a sample of it, got ${at} (${away[name](at).toFixed(0)} px away)`)
+      assert.ok(Math.hypot(at[0] - box[0], at[1] - box[1]) > 100, 'The corner of the box is not the point')
+      assert.ok(titles.some((label) => label.includes(`${kind} near ${at.join(',')}`)), 'The sheet names the same point: ' + titles)
+      if (kind === 'missing') assert.ok(lineFlags(found)[0].includes(`near ${at.join(',')}.`), 'The flag names the same point')
+    }
+  }
 
   // The packaged review with a take built from these layers.
   const cwd = path.join(library, 'painted lines')

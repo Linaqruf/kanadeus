@@ -79,7 +79,17 @@ function places(mask, w, h, join) {
           }
         }
     }
-    found.push({ samples: queue.length, box: [left, top, right - left + 1, bottom - top + 1] })
+    // The corner of a box can lie far from a diagonal or round line, so name a sample of the line itself,
+    // the one nearest the middle of the box.
+    const cx = (left + right) / 2,
+      cy = (top + bottom) / 2
+    let at = queue[0],
+      best = Infinity
+    for (const q of queue) {
+      const d = (q % w - cx) ** 2 + (Math.floor(q / w) - cy) ** 2
+      if (d < best) [at, best] = [q, d]
+    }
+    found.push({ samples: queue.length, box: [left, top, right - left + 1, bottom - top + 1], at: [at % w, Math.floor(at / w)] })
   }
   return found.sort((a, b) => b.samples - a.samples)
 }
@@ -154,9 +164,9 @@ export function checkLines(model, painting, rest, sheet) {
   ]
   // A moved line is missing in one place and added beside it. Show both in one row.
   const rows = []
-  for (const { box, kind } of shown) {
+  for (const { box, at, kind } of shown) {
     const [bx, by, bw, bh] = box,
-      where = kind + ' near ' + [bx, by].map((v) => Math.round(v * scale)).join(',')
+      where = kind + ' near ' + at.map((v) => Math.round(v * scale)).join(',')
     const row = rows.find(({ x, y, side }) => bx >= x && by >= y && bx + bw <= x + side && by + bh <= y + side)
     if (row) {
       row.where.push(where)
@@ -180,7 +190,11 @@ export function checkLines(model, painting, rest, sheet) {
     )
   sheet('00-lines', 'Lines of the painting in the export · tolerance ' + reach + ' px', items, 3, 420, 420)
   const report = (list) =>
-    notable(list).map((p) => ({ samples: p.samples, box: p.box.map((v) => Math.round(v * scale)) }))
+    notable(list).map((p) => ({
+      samples: p.samples,
+      box: p.box.map((v) => Math.round(v * scale)),
+      at: p.at.map((v) => Math.round(v * scale)),
+    }))
   return { painted, missing, added, lost: report(lost), extra: report(extra) }
 }
 // One line per direction for the flags of the report.
@@ -190,4 +204,4 @@ export const lineFlags = ({ lost, extra }) =>
     [extra, 'The export shows a line that is not in the painting near '],
   ]
     .filter(([list]) => list.length)
-    .map(([list, text]) => text + list.map((p) => p.box.slice(0, 2).join(',')).join(' and ') + '. Compare sheet 00-lines.')
+    .map(([list, text]) => text + list.map((p) => p.at.join(',')).join(' and ') + '. Compare sheet 00-lines.')
