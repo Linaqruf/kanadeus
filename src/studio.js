@@ -875,7 +875,7 @@ async function importTakes(files) {
   const s = step()
   if (job.order?.specialists && s.role === 'motionReview')
     throw Error('Review the selected performance. Return it with notes to request a new one.')
-  if (files.some(file => !/\.(?:png|jpe?g|webp|avif|iki|layers\.json)$/i.test(file.name)))
+  if (files.some(file => !/\.(?:png|jpe?g|jfif|webp|avif|iki|layers\.json)$/i.test(file.name)))
     throw Error('Import the artist’s .layers.json drawing or .iki rig. You can also review a flat PNG, JPEG, WebP or AVIF.')
   const kind = file => /\.iki$/i.test(file.name) ? 'rig' : 'drawing'
   if (s && files.length > 1) throw Error('Import one file for the current stage.')
