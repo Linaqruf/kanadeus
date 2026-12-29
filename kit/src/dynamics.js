@@ -145,6 +145,25 @@ export function rehearse(model, poseAt, duration, name = 'Rehearsal') {
   if (name !== 'Rehearsal' && take?.duration !== duration)
     throw Error('Missing or invalid performance ' + name)
   let primary = poseAt
+  // The standard exercise knows nothing about a tail or ears. They go on with their idle loop, or they would hold still.
+  const idle = take ? undefined : model.loops?.Idle?.[0],
+    extra = (idle?.curves ?? []).filter(
+      (c) => c.parameter.startsWith('ParamDetail_') && c.interpolation === 'linear' && params.has(c.parameter) && !keys.includes(c.parameter)
+    )
+  if (extra.length) {
+    // Whole rounds within the exercise let its end meet its start.
+    const rounds = Math.max(1, Math.round(duration / idle.duration))
+    primary = (t) => {
+      const at = ((t * rounds) / duration) % 1 * idle.duration,
+        values = {}
+      for (const { parameter, keys: k } of extra) {
+        const i = Math.max(1, k.findIndex(([time]) => time >= at)),
+          [[a, from], [b, to]] = [k[i - 1], k[i]]
+        values[parameter.slice(5)] = from + ((to - from) * (at - a)) / (b - a)
+      }
+      return { ...values, ...poseAt(t) }
+    }
+  }
   if (take?.duration === duration) {
     const store = new ParameterStore(model.parameters)
     // This pass reads primary curves only. Solve the saved springs once below.

@@ -437,8 +437,8 @@ const MOODS = {
 }
 const GUESS = [
   ['afraid', /afraid|fear|scare|nervous|anxious|worr|panic/i],
-  ['annoyed', /ang(?:ry|er)|annoy|irritat|furious|grump|pout|cross$/i],
-  ['sad', /sad|cry|tear|disappoint|lonely|gloom|tired|sleep/i],
+  ['annoyed', /ang(?:ry|er)|annoy|irritat|furious|grump|pout|displeas|cross$/i],
+  ['sad', /sad|unhapp|chagrin|cry|tear|disappoint|lonely|gloom|tired|sleep/i],
   ['surprised', /surpris|shock|startl|amaz/i],
   ['happy', /smil|laugh|happy|joy|delight|pleased|excite|proud|love|cheer|grin/i],
 ]

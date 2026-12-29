@@ -152,7 +152,7 @@ const browser = await chromium.launch({
 })
 console.log(executablePath || channel, browser.version())
 const errors = []
-await checkMoods(offline, library, browser)
+await checkMoods(offline, library, browser, url('Studio.html'))
 let server
 const art = createCanvas(512, 640)
 const g = art.getContext('2d')

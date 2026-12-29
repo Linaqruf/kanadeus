@@ -109,7 +109,7 @@ export const moods = {
 - **Ears:** each one needs its point in `roots`. An inner ear on its own layer joins through `follow`.
 - **Moods:** calm, happy, annoyed, sad, afraid and surprised. The builder prints which expression got which mood. It reads the name of the expression, and `faces` overrides it. With `animal: 'dog'` a happy tail wags. On a cat the same movement would mean irritation.
 - **Playback:** calm is the loop `Idle` and starts by itself in every Iki player. Every other mood is a loop with the name of its expression, so another player calls `playExpression(id)` and `setLoop(id)`.
-- **Scenes:** the calm movement goes on in every ten-second scene. For the client scene add `scene: (t) => (t < 4 ? 'calm' : 'happy')` to `moods`, or return weights such as `{ calm: 1 - x, happy: x }` to pass from one mood to the other. Controls that `scene(t)` keys itself are left alone.
+- **Scenes:** the calm movement goes on in the standard exercise and in every ten-second scene. For the client scene add `scene: (t) => (t < 4 ? 'calm' : 'happy')` to `moods`, or return weights such as `{ calm: 1 - x, happy: x }` to pass from one mood to the other. Controls that `scene(t)` keys itself are left alone.
 - **Order:** the tail is drawn behind the body. Use `{ line: [...], front: true }` to keep it in front. Keep pixels always uses the order of the manifest.
 
 Check the tail in every mood in the player, then move all its sliders under Accessory movement to their ends. A thick tail gets less bend than a slim one, so that it does not fold.

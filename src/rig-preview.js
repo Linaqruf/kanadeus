@@ -169,8 +169,11 @@ export function rigPreview(onIdleChange) {
   $('holdPose').onclick = () => running() ? hold() : start()
   expressions.onchange = () => {
     if (!running()) start()
-    if (expressions.value) motion.playExpression(expressions.value)
+    const id = expressions.value
+    if (id) motion.playExpression(id)
     else motion.stopExpression()
+    // A loop with the name of the expression moves the tail and the ears along.
+    motion.setLoop(id && Object.hasOwn(model.loops ?? {}, id) ? id : 'Idle')
   }
   gestures.onchange = () => {
     const key = gestures.value

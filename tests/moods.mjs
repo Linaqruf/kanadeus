@@ -8,7 +8,9 @@ import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 import { IkiMotion, ParameterStore } from '@ikijs/engine'
 import { loadIkiModel } from '@ikijs/format'
-import { rigMoods } from '../kit/src/moods.js'
+import { createCanvas } from '@napi-rs/canvas'
+import { moodLoops, rigMoods } from '../kit/src/moods.js'
+import { rehearse } from '../kit/src/dynamics.js'
 
 const run = promisify(execFile)
 const width = 360,
@@ -57,7 +59,7 @@ const tail = 'ParamDetail_20Tail'
 // The inner rim of a bend gets shorter, on a thick tail as well. Below this it looks crumpled.
 const EDGE = 0.6
 
-export async function checkMoods(offline, library, browser) {
+export async function checkMoods(offline, library, browser, studio) {
   const cwd = path.join(library, 'tail moods')
   for (const [name, body] of Object.entries(offline)) {
     fs.mkdirSync(path.dirname(path.join(cwd, name)), { recursive: true })
@@ -307,6 +309,46 @@ export async function checkMoods(offline, library, browser) {
   } finally {
     await page.close()
   }
+
+  // The dog has no scene of its own. Its tail goes on while the standard exercise moves the head.
+  assert.equal(dog.rig.motions?.Rehearsal, undefined)
+  const act = rehearse(loadIkiModel(JSON.stringify(dog.rig)), (t) => ({ AngleX: 20 * Math.sin((Math.PI * t) / 5) }), 10),
+    sway = Array.from({ length: 101 }, (_, i) => act(i / 10)['Detail_20TailSway'])
+  assert.ok(Math.max(...sway) - Math.min(...sway) > 0.8, 'The tail moves in the standard exercise')
+  assert.ok(Math.abs(sway[0] - sway[100]) < 0.02, 'The exercise ends where it began')
+  assert.ok(act(2.5).AngleX > 19)
+
+  // The studio's list of resting faces moves tail and ears as well.
+  const desk = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  try {
+    desk.setDefaultTimeout(15000)
+    await desk.goto(studio)
+    await desk.waitForSelector('body[data-ready]')
+    const c = createCanvas(width, height)
+    c.getContext('2d').fillRect(90, 80, 120, 300)
+    await desk.setInputFiles('#inputArt', { name: 'Cat.png', mimeType: 'image/png', buffer: c.toBuffer('image/png') })
+    await desk.waitForSelector('#loaded')
+    await desk.fill('#direction', 'Look around.')
+    await desk.click('#prepare')
+    await desk.waitForSelector('#modal[open]')
+    await desk.keyboard.press('Escape')
+    await desk.setInputFiles('#inputProof', { name: 'cat.iki', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(cat.rig)) })
+    await desk.waitForFunction(() => document.querySelector('#sceneTitle').textContent === 'cat.iki')
+    await desk.click('#inspectRig')
+    await desk.evaluate(() => { for (const d of document.querySelectorAll('#knobs details')) d.open = true })
+    await desk.selectOption('#expression', 'cross')
+    await desk.waitForFunction(() => document.querySelector('[data-control="ParamDetail_11EarLPose"]').value < -0.75)
+  } finally {
+    await desk.close()
+  }
+
+  // The words in a name decide, not a shorter word inside of them.
+  const words = { unhappy: 'sad', chagrin: 'sad', displeased: 'annoyed', happy: 'happy', grin: 'happy' },
+    other = structuredClone(plain.rig)
+  other.expressions = Object.keys(words).map((id) => ({ id, parameters: [{ parameter: 'ParamMouthForm', value: 0.5, blend: 'add' }] }))
+  const wish = { ears }
+  const guessed = moodLoops(other, wish, rigMoods(other, wish, { roots: { [ears[0]]: [100, 79], [ears[1]]: [200, 79] } }))
+  assert.deepEqual(guessed.faces, words)
 
   // Without the export nothing is added.
   assert.equal(plain.report.moods, undefined)
