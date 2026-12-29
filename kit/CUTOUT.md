@@ -11,6 +11,7 @@ npm run enlarge -- picture.png picture-2x.png
 ```
 
 - **Every drawn mark stays.** Reduced to half, the result shows the source again, except for rounding and a few samples at sharp corners. The command prints the difference. No sample gets darker or brighter than the source around it, so lines get no halo.
+- **Colors stay as you see them.** A picture with a color profile (Adobe RGB, for example) is converted to sRGB and the enlargement carries no profile. The cutout tools read raw samples and write no profile, so the enlargement, every layer cut from it and the rig then agree. The command says when it converted.
 - **Nothing is invented.** Edges and lines get smoother, but no detail appears that the source doesn't have.
 - **Do it first.** Start the commission with the enlarged PNG and draw all masks on it. Don't replace `reference.png` in an order in progress, because updates compare it with the original file.
 - **Agree on it.** At rest the character then matches the enlarged picture. Keep the small original as well.
@@ -22,7 +23,7 @@ You can add an enlargement from another program as the third file:
 npm run enlarge -- picture.png picture-2x.png other-4x.png
 ```
 
-Its lines can be crisper, but such programs often erase freckles, knit or lash tips. The command restores what is missing and prints how much the program had changed. If it redrew lines, the correction can double them. Compare freckles, lashes, thin strands and outlines at 4x with the plain version and keep the better one.
+It is read in the same way, so a profile on it counts as well. Its lines can be crisper, but such programs often erase freckles, knit or lash tips. The command restores what is missing and prints how much the program had changed. If it redrew lines, the correction can double them. Compare freckles, lashes, thin strands and outlines at 4x with the plain version and keep the better one.
 
 Tracing the picture as vectors (SVG) isn't a substitute. In a comparison it lost freckles and knit lines and turned soft shading into steps. It suits flat logos and shapes.
 

@@ -26,6 +26,32 @@ function pixels(list) {
   }
   return out
 }
+// The darkest and brightest straight color among the clearly visible source samples around each one. Premultiplied
+// color and alpha bounded apart let a soft edge come out darker than all of them once divided by a smaller alpha.
+function colorBounds(px, w, h, room) {
+  const low = [0, 1, 2].map(() => new Float32Array(px.length).fill(0)),
+    high = [0, 1, 2].map(() => new Float32Array(px.length).fill(255))
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      for (let c = 0; c < 3; c++) {
+        let a = Infinity,
+          b = -Infinity
+        for (let v = Math.max(0, y - 1); v <= Math.min(h - 1, y + 1); v++)
+          for (let u = Math.max(0, x - 1); u <= Math.min(w - 1, x + 1); u++) {
+            const s = px[v * w + u]
+            // Straight color under a nearly clear sample is rounding noise.
+            if (s >>> 24 < 8) continue
+            const value = (s >>> (8 * c)) & 255
+            a = Math.min(a, value)
+            b = Math.max(b, value)
+          }
+        // Nothing visible around: the alpha bound already keeps the sample invisible.
+        if (a > b) continue
+        low[c][y * w + x] = Math.max(0, a - (b - a) * room)
+        high[c][y * w + x] = Math.min(255, b + (b - a) * room)
+      }
+  return { low, high }
+}
 // Cubic weights for a sample a quarter pixel beside its source.
 const cubic = [1.75, 0.75, 0.25, 1.25].map((t) =>
   t < 1 ? 1.25 * t ** 3 - 2.25 * t ** 2 + 1 : -0.75 * (t ** 3 - 5 * t ** 2 + 8 * t - 4)
@@ -113,8 +139,12 @@ export function enlarge(px, w, h, other) {
   }
   // Add what is still missing at the size of the source, and stay between the neighboring source samples.
   // Otherwise the correction draws a halo beside every line. A sharper start gets a little more room.
-  const result = source.map((src, c) => {
-    const big = start[c],
+  // Alpha first: color is bounded in straight values, which needs the alpha it will be shown with.
+  const result = [],
+    straight = colorBounds(px, w, h, other ? 0.15 : 0)
+  for (const c of [3, 0, 1, 2]) {
+    const src = source[c],
+      big = start[c],
       [low, high] = bounds(src, w, h, other ? 0.15 : 0)
     for (let round = 0; round < rounds; round++) {
       const half = shrink(big, W, H, w, h)
@@ -122,11 +152,21 @@ export function enlarge(px, w, h, other) {
       for (let y = 0, i = 0; y < H; y++)
         for (let x = 0; x < W; x++, i++) {
           const j = (y >> 1) * w + (x >> 1)
-          big[i] = Math.max(low[j], Math.min(high[j], big[i] + missing[i]))
+          let a = low[j],
+            b = high[j]
+          if (c < 3) {
+            // Premultiplied color that shows a straight color no darker or brighter than the source around it.
+            const alpha = result[3][i] / 255,
+              sa = straight.low[c][j] * alpha,
+              sb = straight.high[c][j] * alpha
+            if (Math.max(a, sa) <= Math.min(b, sb)) [a, b] = [Math.max(a, sa), Math.min(b, sb)]
+            else [a, b] = [sa, sb]
+          }
+          big[i] = Math.max(a, Math.min(b, big[i] + missing[i]))
         }
     }
-    return big
-  })
+    result[c] = big
+  }
   for (let i = 0; i < W * H; i++) for (let c = 0; c < 3; c++) result[c][i] = Math.min(result[c][i], result[3][i])
   const out = pixels(result)
   let sum = 0,
@@ -140,6 +180,25 @@ export function enlarge(px, w, h, other) {
   return { width: W, height: H, px: out, mean: sum / px.length, worst, changed }
 }
 
+// The samples as the studio and the review show them. A picture with a color profile is converted to sRGB, the same way
+// for the source and for the other enlargement. The cutout tools read raw samples and write none of these chunks, so a
+// tagged enlargement would look like the source here and different in every layer cut from it.
+function tagged(b) {
+  const seen = new Set()
+  for (let i = 8; i + 12 <= b.length; i += 12 + b.readUInt32BE(i)) seen.add(b.toString('ascii', i + 4, i + 8))
+  // As in the PNG specification: a profile or cICP wins, and an sRGB chunk makes gAMA and cHRM moot.
+  return seen.has('iCCP') || seen.has('cICP') || (!seen.has('sRGB') && (seen.has('gAMA') || seen.has('cHRM')))
+}
+async function managed(b) {
+  const image = await loadImage(b),
+    size = [image.width, image.height]
+  if (Math.max(...size) > 16384) throw Error('Use another enlargement with up to 16384 pixels per side.')
+  const g = createCanvas(...size).getContext('2d')
+  g.drawImage(image, 0, 0)
+  const { data } = g.getImageData(0, 0, ...size)
+  return { px: new Uint32Array(data.buffer, data.byteOffset, data.length / 4), w: size[0], h: size[1] }
+}
+
 if (started(import.meta.url)) {
   const [file, out, extra, more] = process.argv.slice(2)
   if (!out || more) throw Error('Use npm run enlarge -- picture.png picture-2x.png [other-enlargement.png]')
@@ -148,17 +207,14 @@ if (started(import.meta.url)) {
     [w, h] = pngSize(new DataView(b.buffer, b.byteOffset, b.length), 1)
   checkSize(w * 2, h * 2)
   // Only a starting point, and often four times as large. It may exceed the size of a layer.
-  let other
-  if (extra) {
-    const image = await loadImage(fs.readFileSync(extra)),
-      size = [image.width, image.height]
-    if (Math.max(...size) > 16384) throw Error('Use another enlargement with up to 16384 pixels per side.')
-    const g = createCanvas(...size).getContext('2d')
-    g.drawImage(image, 0, 0)
-    const { data } = g.getImageData(0, 0, ...size)
-    other = { px: new Uint32Array(data.buffer, data.byteOffset, data.length / 4), w: size[0], h: size[1] }
+  const other = extra && (await managed(fs.readFileSync(extra)))
+  // Decoded first even when converted, so an unsupported file is refused the same way.
+  let source = decode(b, w, h)
+  if (tagged(b)) {
+    source = (await managed(b)).px
+    console.log('The source has a color profile. Converted to sRGB, the enlargement carries none.')
   }
-  const { width, height, px, mean, worst, changed } = enlarge(decode(b, w, h), w, h, other)
+  const { width, height, px, mean, worst, changed } = enlarge(source, w, h, other)
   fs.writeFileSync(out, encode(width, height, px))
   if (changed?.share)
     console.log(
