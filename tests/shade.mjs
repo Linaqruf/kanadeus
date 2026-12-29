@@ -77,6 +77,12 @@ export const calibrate = (model) => {
   const show = async (name) => {
     await p.goto(pathToFileURL(path.join(cwd, name, 'index.html')).href)
     await p.waitForFunction(() => !document.querySelector('#act').disabled)
+    // The switch adds a row to the panel, which can stretch the stage and the saved picture. Keep their size.
+    await p.addStyleTag({ content: '#stage { align-self: start }' })
+    await p.waitForFunction(() => {
+      const view = document.querySelector('#view')
+      return view.height === Math.round(view.getBoundingClientRect().height)
+    })
   }
   // Compare what Save pose writes, on paper.
   const pose = async (label, value) => {
@@ -93,6 +99,7 @@ export const calibrate = (model) => {
     return g.getImageData(0, 0, image.width, image.height).data
   }
   const compare = (a, b) => {
+    assert.equal(a.length, b.length, 'Both pictures need the same size')
     const changed = []
     for (let i = 0; i < a.length; i += 4)
       if (Math.max(...[0, 1, 2].map((c) => Math.abs(a[i + c] - b[i + c]))) > 8) changed.push(i)
