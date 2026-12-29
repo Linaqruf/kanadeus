@@ -19,6 +19,7 @@ export async function checkNotice(p, png) {
         return this.permission
       }
       constructor(title, { body }) {
+        if (window.refuse) throw new TypeError('Illegal constructor.')
         window.sent.push(title + ' · ' + body)
       }
       close() {}
@@ -59,6 +60,34 @@ export async function checkNotice(p, png) {
 
   await p.click('#notify')
   assert.equal(await p.innerText('#notify'), 'Notifications on')
+
+  // A browser that fails to show the notification keeps the question and the title.
+  await p.evaluate(() => { window.refuse = true })
+  worker('pause', 'Which trim?')
+  await state('paused')
+  assert.equal(await p.innerText('#detail'), 'Which trim?')
+  assert.equal(await p.title(), '● Your agent needs attention · ' + title)
+  assert.equal(await p.isVisible('#retry'), false)
+  await p.evaluate(() => { window.refuse = false })
+  worker('status', 'Painting the trim')
+  await state('working')
+
+  // Storage can fail for writing or altogether. The choice then lasts as long as the tab.
+  const block = (...names) => p.evaluate((names) => {
+    for (const name of names) {
+      const original = Storage.prototype[name]
+      Storage.prototype[name] = function (key, ...rest) {
+        if (key === 'kanadeus-notify') throw new DOMException('Blocked', 'SecurityError')
+        return original.call(this, key, ...rest)
+      }
+    }
+  }, names)
+  await block('setItem')
+  await p.click('#notify')
+  assert.equal(await p.innerText('#notify'), 'Notify me')
+  await block('getItem')
+  await p.click('#notify')
+  assert.equal(await p.innerText('#notify'), 'Notifications on')
   const painting = 'data:image/png;base64,' + png.toString('base64')
   fs.writeFileSync(path.join(folder, 'a.layers.json'), JSON.stringify({
     format: 'kanadeus-layers-1', painting, layers: [{ name: 'base.png', x: 0, y: 0, w: 512, h: 640, png: painting }],
@@ -77,6 +106,16 @@ export async function checkNotice(p, png) {
   assert.deepEqual(await p.evaluate(() => window.sent), ['Delivery ready · Notice'])
   await p.evaluate(() => window.dispatchEvent(new Event('focus')))
   assert.equal(await p.title(), title)
+  // The library opens as usual when the saved choice cannot be read.
+  await p.addInitScript(() => {
+    const { getItem } = Storage.prototype
+    Storage.prototype.getItem = function (key) {
+      if (key === 'kanadeus-notify') throw new DOMException('Blocked', 'SecurityError')
+      return getItem.call(this, key)
+    }
+  })
+  await p.reload()
+  await p.waitForSelector('#acceptRig')
   await p.close()
   console.log('PASS · a client in another window learns about deliveries and pauses')
 }
