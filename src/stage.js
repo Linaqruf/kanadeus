@@ -40,11 +40,12 @@ export function pair(asset, left = '', right = '') {
     peerLive.hidden = !rig
     if (!rig) peer.src = asset.data
     else {
-      // Idle motion is random. Compare both rigs from the same rest pose.
+      // Compare both rigs from the same rest pose.
       if (live.running()) reset()
       if (changed) loadPeer(asset)
     }
   }
+  live.lock(paired && asset.kind === 'rig')
   if (mode === 'manual') fit()
   else framing(mode)
 }
@@ -59,7 +60,8 @@ async function loadPeer(asset) {
     if (r.failedTextures.length) throw Error('Could not load the rig textures.')
     canvasSize(peerLive, asset)
     peerRig = { model: parsed, pose: scene }
-    syncPeer()
+    if (live.inspecting()) mirrorPose()
+    else syncPeer()
     peerLive.style.visibility = ''
   } catch (e) {
     if (peerAsset === asset) message(e.message)
@@ -67,6 +69,12 @@ async function loadPeer(asset) {
 }
 function syncPeer() {
   if (peerRig) show(peerPlayer, peerRig.model, neutral ? {} : peerRig.pose(seconds, simulate))
+}
+// While the client moves a slider, both rigs take the same pose.
+function mirrorPose() {
+  if (!peerRig) return
+  const held = model.parameters.map((p) => [p.id.slice(5), engine.getParameter(p.id)])
+  show(peerPlayer, peerRig.model, Object.fromEntries(held))
 }
 pairSpace.onchange = () => {
   if (isPaired()) $('pair').click()
@@ -86,7 +94,7 @@ const slider = $('divider'),
   curtain = $('curtain')
 let bounds = null
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
-const live = rigPreview(updatePin)
+const live = rigPreview(updatePin, mirrorPose)
 export const dismissInspector = live.dismiss
 let zoom = 1,
   cx = 0.5,

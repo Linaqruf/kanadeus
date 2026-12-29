@@ -54,6 +54,33 @@ export async function checkCompare(p, png) {
   await p.click('#rest')
   near(await shift(p, '#peerLive'), 0)
 
+  // Idle motion would move only one of the two rigs.
+  assert.ok(await p.isDisabled('#idle'))
+  assert.match(await p.getAttribute('#idle', 'title'), /off while you compare two rigs/)
+  await p.click('#inspectRig')
+  assert.ok(await p.isDisabled('#holdPose'))
+  assert.match(await p.innerText('#labHint'), /The sliders move both rigs/)
+  await p.fill('[data-control="ParamAngleX"]', '15')
+  near(await shift(p, '#peerLive'), 40)
+  near(await shift(p, '#live'), -40)
+  await p.click('#resetPose')
+  near(await shift(p, '#peerLive'), 0)
+  await p.click('#leaveLab')
+  // Another take on the right does not start it either.
+  await p.emulateMedia({ reducedMotion: 'no-preference' })
+  await importRig(p, slidingRig(png, 40), 'third.iki')
+  assert.equal(await p.inputValue('#peerTake'), await p.locator('#take option').nth(1).getAttribute('value'))
+  assert.equal(await p.getAttribute('#idle', 'aria-pressed'), 'false')
+  assert.ok(await p.isDisabled('#idle'))
+  await p.selectOption('#peerTake', { label: 'Original' })
+  await p.click('#idle')
+  assert.equal(await p.getAttribute('#idle', 'aria-pressed'), 'true', 'It works again beside the original')
+  await p.selectOption('#peerTake', { label: 'Rig 1 · first.iki' })
+  assert.equal(await p.getAttribute('#idle', 'aria-pressed'), 'false')
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await p.selectOption('#take', { label: 'Rig 2 · second.iki' })
+  await p.waitForFunction(() => document.querySelector('#sceneTitle').textContent === 'second.iki')
+
   // The left view cannot repeat the take on the right.
   await p.fill('#scrub', '5')
   await p.selectOption('#take', { label: 'Rig 1 · first.iki' })
