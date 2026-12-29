@@ -17,6 +17,8 @@ Use Kanade’s lesson or a simple illustration you can share. Public issues and 
 3. Edit the source files. Keep build output, dependencies, generated characters and test recordings out of the pull request.
 4. Describe the change and how you checked it. For a visual change, use the same framing before and after. For a bug fix, add a focused regression test when practical.
 
+Agent-assisted contributions are welcome. If you used an agent, mention the tool or model, what it helped with and what you verified yourself. One sentence is enough.
+
 Run these commands from the repository root for a code change.
 
 ```sh
@@ -26,6 +28,10 @@ npm test
 ```
 
 For Edge, replace the last command with `npm test -- dist/windows msedge`. Without Chrome or Edge, set `KANADEUS_BROWSER` to the path of another Chromium browser. If a check was unavailable, say which one. For a documentation edit, checking the instructions and links is usually enough.
+
+GitHub Actions tests the Windows package on Windows and the Linux package on Linux, both in Chrome. If this is your first pull request from a fork, a maintainer may need to approve the run before it starts.
+
+If a check fails, open the failing job to see the command and its output. Maintainers review the visuals and decide when to merge.
 
 ## Sharing your contribution
 
