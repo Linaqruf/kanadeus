@@ -2,6 +2,7 @@ import { commission, savedCommission, maxParts, angleBrief } from '../kit/src/co
 import { nextStage, lastPainting, paints, lastRig, rigs } from '../kit/src/studio.js'
 import { checkRigChange } from '../kit/src/pass.js'
 import { blindProof } from '../kit/src/blind.js'
+import { isLayered, openFile, picture, painting } from './layered.js'
 const verify = (ok, msg) => {
   if (!ok) throw new Error(msg)
 }
@@ -125,7 +126,21 @@ async function convert(f) {
   verify(png, 'Cannot convert ' + f.name + ' to PNG.')
   return png
 }
-export async function readArt(f, kind) {
+export async function readArt(f, kind, notes = []) {
+  if (kind !== 'rig' && isLayered(f.name)) {
+    // Only the pictures inside are kept, so the file itself can be larger.
+    verify(f.size <= 400 * 1024 * 1024, 'Choose a layered file smaller than 400 MB.')
+    const page = await openFile(f),
+      name = f.name.replace(/\.[^.]+$/, ''),
+      flat = await picture(page)
+    if (kind !== 'drawing' || !page.tree?.length) return asset(name + '.png', kind, flat)
+    const found = await painting(page)
+    notes.push(...new Set(found.notes))
+    const a = await asset(name + '.layers.json', kind, flat)
+    a.layers = found.layers
+    a.id = await proofHash(a)
+    return a
+  }
   verify(f.size <= 50 * 1024 * 1024, 'Choose a file smaller than 50 MB.')
   if (kind === 'rig') return asset(f.name, kind, await f.text())
   if (kind === 'drawing' && /\.layers\.json$/i.test(f.name)) {

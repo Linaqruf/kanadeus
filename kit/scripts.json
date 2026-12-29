@@ -5,5 +5,6 @@
   "rig": "node tools/rig.mjs",
   "refine": "node tools/refine.mjs",
   "review": "node tools/review.mjs",
+  "unpack": "node tools/unpack.mjs",
   "agent:preview": "node tools/brief.mjs"
 }

@@ -36,7 +36,7 @@ right-click it and choose Run as a Program. In Dolphin, open it and
 choose Execute. Press Ctrl+C in its window to stop the studio.
 
 YOUR FIRST COMMISSION
-1. Choose a PNG, JPEG, WebP or AVIF. Describe one movement and
+1. Choose a PNG, JPEG, WebP or PSD. Describe one movement and
    one detail to keep.
 2. Start with Artist self-review and Match illustration. Redraw
    paints new layers from scratch. Details can change.

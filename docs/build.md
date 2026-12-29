@@ -29,6 +29,7 @@ The build writes both ZIPs and their SHA-256 checksums to `dist/`. Open `Studio.
 | [previews.js](../src/previews.js) | Show agent previews on the stage without creating takes or moving review pins |
 | [project.js](../src/project.js) | Validate projects, read artwork and restore the offline working copy |
 | [library.js](../src/library.js) | Save a PC project, track one active request and collect the result |
+| [layered.js](../src/layered.js) and [layered.js in the kit](../kit/src/layered.js) | Open PSD and OpenRaster files as a picture or as named layers |
 | [studio.js in the kit](../kit/src/studio.js) | Decide whose turn it is and validate the reply. Both workspaces use these rules. |
 | [local](../local/) | Loopback server, saved library and assignment handoff |
 | [kit](../kit/) | Drawing, rigging, physics, animation and review tools copied into a commission |
