@@ -93,6 +93,16 @@ async function firstFrame(p, width, height) {
   await idle(p)
   return p.evaluate(() => window.seen)
 }
+// The artist's work preview may be open on the desk. The video still shows the chosen take.
+export async function checkVideoTake(p) {
+  const take = await p.innerText('#sceneTitle')
+  const size = p.viewportSize()
+  const chosen = await firstFrame(p, size.width, size.height)
+  await p.locator('.sample').last().click()
+  await p.waitForFunction((take) => document.querySelector('#sceneTitle').textContent !== take, take)
+  assert.deepEqual(await firstFrame(p, size.width, size.height), chosen, 'The video belongs to the chosen take')
+  assert.equal(await p.innerText('#sceneTitle'), take)
+}
 export async function checkVideo(p, png) {
   await openReview(p, png)
   assert.equal(await p.getByText(saveButton).count(), 0)

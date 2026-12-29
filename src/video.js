@@ -1,4 +1,4 @@
-import { mp4 } from './mp4.js'
+import { mp4, vp9Level } from './mp4.js'
 import { film } from './stage.js'
 
 const fps = 60
@@ -35,7 +35,7 @@ async function works(config, canvas) {
 async function settings(canvas) {
   const { width, height } = canvas
   if (typeof VideoEncoder !== 'undefined')
-    for (const codec of ['avc1.640033', 'avc1.4d0033', 'avc1.42e033', 'vp09.00.41.08']) {
+    for (const codec of ['avc1.640033', 'avc1.4d0033', 'avc1.42e033', `vp09.00.${vp9Level(canvas)}.08`]) {
       const config = { codec, width, height, framerate: fps, bitrate: 6e6 }
       if (codec.startsWith('avc')) config.avc = { format: 'avc' }
       if (await works(config, canvas)) return config

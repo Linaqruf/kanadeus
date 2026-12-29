@@ -16,7 +16,7 @@ import { checkCompare } from './compare.mjs'
 import { chromium } from 'playwright-core'
 import { checkNotes } from './notes.mjs'
 import { createCanvas } from '@napi-rs/canvas'
-import { checkVideo } from './video.mjs'
+import { checkVideo, checkVideoTake } from './video.mjs'
 const root = path.resolve(process.argv[2] || (process.platform === 'linux' ? 'dist/linux' : 'dist/windows'))
 const notices = ['LICENSE', 'NOTICE', 'IKI-LICENSE.txt']
 const linux = fs.existsSync(path.join(root, 'start-kanadeus.sh'))
@@ -1227,7 +1227,7 @@ async function checkJourney(url, painting, layers) {
   await turn.press('ArrowRight')
   assert.ok(Number(await turn.inputValue()) > 0)
   // A new preview must wait for the client, even if no further status follows.
-  fs.writeFileSync(file('next.iki'), JSON.stringify({ ...read('shape.iki'), name: 'Next' }))
+  fs.writeFileSync(file('next.iki'), JSON.stringify({ ...read('shape.iki'), name: 'Next', parts: read('shape.iki').parts.map((part) => ({ ...part, color: [0, 0, 1, 1] })) }))
   worker('status', 'Second motion', '--preview', 'next.iki', '--phase', 'review')
   await p.waitForFunction(() => document.querySelectorAll('.sample').length === 3)
   assert.ok(await p.isVisible('#labNotice'))
@@ -1281,6 +1281,7 @@ async function checkJourney(url, painting, layers) {
   await p.click('#reopenReview')
   await p.waitForSelector('#acceptRig')
   assert.equal(state().job.accepted, null)
+  await checkVideoTake(p)
   await p.click('#requestChanges')
   await p.fill('#note', 'Let the ears settle.')
   await p.click('#post')

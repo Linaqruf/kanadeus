@@ -536,6 +536,8 @@ function acceptedPainting() {
   return match ? [action('Save ' + match.name, () => getAsset(match))] : []
 }
 async function saveVideo() {
+  // An open work preview replaces the rig on the desk. The video belongs to the chosen take.
+  await samples.leave()
   const stop = new AbortController()
   const bar = tag('progress', '')
   bar.setAttribute('aria-label', 'Video progress')
