@@ -5,6 +5,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
+import { checkEnlarge } from './enlarge.mjs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { checkStorage } from './storage.mjs'
 import { configuredPort } from '../local/server.mjs'
@@ -1317,6 +1318,7 @@ async function checkJourney(url, painting, layers) {
   await p.click('#cancelRequest')
   await p.waitForSelector('#acceptRig')
   console.log('PASS · cancelled import retains the agent request, delivery waits through Keep note')
+  await checkEnlarge(offline, library)
   await p.close()
   console.log('PASS · phase reports, pause and overtime, rig inspection, reduced motion, withdrawal, acceptance and library return')
   await checkMotionReview(painting, layers, read('shape.iki'))

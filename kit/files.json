@@ -29,6 +29,7 @@
   "tools/brief.mjs",
   "tools/bundle.mjs",
   "tools/cutout.mjs",
+  "tools/enlarge.mjs",
   "tools/entry.mjs",
   "tools/face-proof.mjs",
   "tools/faces.mjs",
