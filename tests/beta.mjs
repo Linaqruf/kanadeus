@@ -427,7 +427,16 @@ async function visit(p, compact) {
         )
       )
     )
-    await p.screenshot({ path: path.join(library, (compact ? 'compact-' : '') + name + '.png') })
+    const file = path.join(library, (compact ? 'compact-' : '') + name + '.png')
+    // A browser that has just started sometimes has no picture yet. Try only that error again.
+    for (let tries = 1; ; tries++)
+      try {
+        await p.screenshot({ path: file })
+        break
+      } catch (e) {
+        if (tries === 3 || !e.message.includes('Unable to capture screenshot')) throw e
+        await delay(500)
+      }
   }
   const go = () => p.click('#lesson .advance')
   await shot('start')
