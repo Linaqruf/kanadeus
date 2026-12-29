@@ -17,7 +17,8 @@ export function headPose(m) {
 }
 
 // How quickly a control closes in on the face, per second. Large steps go faster, so a still face stays calm.
-const pace = { Angle: [7, 0.9], Body: [3, 0.2], Eye: [22, 30], EyeBall: [12, 12], Mouth: [18, 20], Brow: [10, 8] }
+// A blink is over after two to five camera pictures, so the lids are the fastest.
+const pace = { Angle: [7, 0.9], Body: [3, 0.2], Eye: [45, 60], EyeBall: [12, 12], Mouth: [18, 20], Brow: [10, 8] }
 const paceOf = (id) => pace[/^(Angle|Body|EyeBall|Eye|Mouth|Brow)/.exec(id)[1]]
 const samples = 20
 
@@ -43,7 +44,7 @@ export function faceFollower(find) {
       // Toward the right of the camera picture, which is the left of the person.
       across: (s('eyeLookOutLeft') + s('eyeLookInRight') - s('eyeLookInLeft') - s('eyeLookOutRight')) / 2,
       up: pair('eyeLookUp') - pair('eyeLookDown'),
-      jaw: s('jawOpen'),
+      lips: s('lipGap'),
       smile: pair('mouthSmile'),
       frown: pair('mouthFrown'),
       brow: (s('browInnerUp') + pair('browOuterUp')) / 2 - pair('browDown'),
@@ -72,7 +73,12 @@ export function faceFollower(find) {
       // Somebody who smiles while measuring can still smile a little more.
       above = (k, full) => clamp((f[k] - n[k]) / Math.max(0.15, full - Math.min(n[k], full / 2)), -1, 1),
       turn = from('turn')
-    const lid = (k) => 1 - ramp(f[k] - Math.min(n[k], 0.3), 0.15, 0.5)
+    // The score of a blink depends on the person and on where they look. In videos of seven people it peaked between
+    // 0.4 and 0.8, with open eyes between 0.02 and 0.55. So count from their rest in shares of what is left above it.
+    const lid = (k) => {
+      const open = Math.min(n[k], 0.45)
+      return 1 - ramp((f[k] - open) / (1 - open), 0.2, 0.36)
+    }
     let left = lid('blinkLeft'),
       right = lid('blinkRight')
     // A turned head hides one eye, and the tracker guesses it. Small differences are noise as well.
@@ -94,8 +100,8 @@ export function faceFollower(find) {
       EyeROpen: left,
       EyeBallX: -from('across') * 1.6,
       EyeBallY: from('up') * 1.6,
-      // The tracker rates a wide laugh at about 0.3.
-      MouthOpenY: Math.max(0, above('jaw', 0.4)),
+      // Closed lips measure below 0.015 and an open vowel about 0.12. Somebody may already talk while measuring.
+      MouthOpenY: clamp((f.lips - clamp(n.lips, 0.012, 0.03)) / 0.11, 0, 1),
       MouthForm: above('smile', 0.8) - above('frown', 0.5),
       BrowLY: from('brow') * 1.5,
       BrowRY: from('brow') * 1.5,

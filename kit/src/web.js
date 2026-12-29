@@ -70,6 +70,8 @@ function transition(next) {
   $('emotion').value = ''
 }
 let face, closeCamera
+// A mouth painted as one closed line only stretches when it should open. It keeps smiling instead.
+const speaks = () => model.parts.some((p) => p.id === 'mouth_inner' || p.id === 'mouth_open')
 // The idle never writes body, mouth and most other followed controls, so they are set here.
 function followFace(dt) {
   face.step(dt)
@@ -79,7 +81,7 @@ function followFace(dt) {
 function followStatus() {
   const text = {
     measuring: 'Look straight at the screen…',
-    following: 'Following your face',
+    following: 'Following your face' + (speaks() ? '' : ' · This mouth cannot open'),
     lost: 'No face in the picture',
   }[face.state()]
   if (mode === 'idle' && !paused && $('status').textContent !== text) status(text)
@@ -93,7 +95,7 @@ $('follow').onclick = () => {
   if (closeCamera) return closeCamera()
   safely(async () => {
     status('Starting the camera…')
-    const next = faceFollower((id) => parameters.get(id))
+    const next = faceFollower((id) => (id === 'ParamMouthOpenY' && !speaks() ? undefined : parameters.get(id)))
     try {
       closeCamera = await openCamera(
         (matrix, scores) => {

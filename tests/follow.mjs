@@ -70,7 +70,7 @@ function checkValues() {
   assert.ok(f.value('BodyAngleX') < -0.8, 'The body goes along a little')
   f.show(matrix(80, -10, 3), rest)
   assert.equal(Math.round(f.value('AngleX')), -30, 'A control never leaves its range')
-  f.show(matrix(6, -10, 3), { ...rest, jawOpen: 0.5, mouthSmileLeft: 0.8, mouthSmileRight: 0.8, eyeLookOutLeft: 0.5, eyeLookInRight: 0.5 })
+  f.show(matrix(6, -10, 3), { ...rest, lipGap: 0.12, mouthSmileLeft: 0.8, mouthSmileRight: 0.8, eyeLookOutLeft: 0.5, eyeLookInRight: 0.5 })
   assert.ok(f.value('MouthOpenY') > 0.8 && f.value('MouthForm') > 0.8 && f.value('EyeBallX') < -0.5)
 
   // The right eye of a person is on the right of a mirror, where the character has its left one.
@@ -78,6 +78,33 @@ function checkValues() {
   assert.ok(f.value('EyeLOpen') < 0.05 && f.value('EyeROpen') > 0.95, 'A wink closes the eye on the same side')
   f.show(matrix(6, -10, 3), { ...rest, eyeBlinkRight: 0.4, eyeBlinkLeft: 0.3 })
   assert.ok(Math.abs(f.value('EyeLOpen') - f.value('EyeROpen')) < 1e-6, 'A small difference is noise')
+
+  // A real blink lasts a few pictures. These scores come from videos of people whose open eyes rate very differently.
+  for (const [open, blink] of [[0.05, [0.2, 0.52, 0.3]], [0.13, [0.25, 0.54, 0.49, 0.3]], [0.42, [0.5, 0.7, 0.55]]]) {
+    const eyes = (v) => ({ eyeBlinkLeft: v, eyeBlinkRight: v, lipGap: 0.005 }),
+      person = follower()
+    person.show(matrix(0, 0, 0), eyes(open))
+    assert.ok(person.value('EyeLOpen') > 0.95, 'Open eyes stay open at ' + open)
+    let lowest = 1
+    for (const v of blink) {
+      person.see(matrix(0, 0, 0), eyes(v))
+      // The tracker manages about 20 pictures per second.
+      for (let i = 0; i < 3; i++) {
+        person.step(1000 / 60)
+        lowest = Math.min(lowest, person.value('EyeLOpen'))
+      }
+    }
+    assert.ok(lowest < 0.2, `The blink of eyes that rest at ${open} closes the lid: ${lowest}`)
+    person.show(matrix(0, 0, 0), eyes(open), 0.3)
+    assert.ok(person.value('EyeLOpen') > 0.9, 'And it opens again')
+    // Closed lips close the mouth, also for somebody who talked while the rest was measured.
+    assert.ok(person.value('MouthOpenY') < 0.01)
+  }
+  const talker = follower()
+  talker.show(matrix(0, 0, 0), { lipGap: 0.08 })
+  assert.ok(talker.value('MouthOpenY') > 0.4 && talker.value('MouthOpenY') < 0.6)
+  talker.show(matrix(0, 0, 0), { lipGap: 0.006 })
+  assert.ok(talker.value('MouthOpenY') < 0.01)
   f.show(matrix(36, -10, 3), { ...rest, eyeBlinkLeft: 0.9 })
   assert.ok(f.value('EyeLOpen') > 0.95 && f.value('EyeROpen') > 0.95, 'The hidden eye of a turned head copies the other')
 
@@ -120,7 +147,9 @@ const boxes = {
   body: [90, 215, 120, 160],
   face: [95, 80, 110, 130],
   nose: [148, 145, 4, 6],
-  mouth: [138, 165, 24, 5],
+  lip_upper: [136, 160, 28, 4],
+  mouth_inner: [138, 163, 24, 12],
+  lip_lower: [136, 174, 28, 4],
   eye_R: [105, 120, 28, 16],
   eye_L: [167, 120, 28, 16],
   swing_hair_back__10Ribbon: [205, 90, 30, 90],
@@ -139,10 +168,18 @@ export const FaceLandmarker = {
       detectForVideo(frame) {
         if (!(frame.width > 0)) throw Error('No picture')
         const phase = ++count <= 25 ? 0 : count <= 85 ? 1 : 2
-        if (phase === 2) return { facialTransformationMatrixes: [], faceBlendshapes: [] }
+        if (phase === 2) return { faceLandmarks: [], facialTransformationMatrixes: [], faceBlendshapes: [] }
+        // Forehead, chin and both lips, as shares of a picture that is wider than high.
+        const points = [], gap = phase ? 0.06 : 0
+        points[10] = { x: 0.5, y: 0.2, z: 0 }
+        points[152] = { x: 0.5, y: 0.7, z: 0 }
+        points[13] = { x: 0.5, y: 0.6 - gap, z: 0 }
+        points[14] = { x: 0.5, y: 0.6, z: 0 }
         return {
+          faceLandmarks: [points],
           facialTransformationMatrixes: [{ data: phase ? matrix(20, 10, 15) : matrix(0, 0, 0) }],
-          faceBlendshapes: [{ categories: [{ categoryName: 'jawOpen', score: phase ? 0.5 : 0 }] }],
+          // The mouth has to work without this score.
+          faceBlendshapes: [{ categories: [{ categoryName: 'jawOpen', score: 0 }] }],
         }
       },
     }
@@ -158,15 +195,21 @@ export async function checkFollow(offline, library, launch) {
     fs.writeFileSync(path.join(cwd, name), body)
   }
   fs.symlinkSync(path.resolve(import.meta.dirname, '../node_modules'), path.join(cwd, 'node_modules'), 'junction')
-  fs.mkdirSync(path.join(cwd, 'layers'))
-  for (const [i, [id, box]] of Object.entries(boxes).entries()) {
-    const canvas = createCanvas(300, 380),
-      g = canvas.getContext('2d')
-    g.fillStyle = `hsl(${i * 40} 60% 50%)`
-    g.fillRect(...box)
-    fs.writeFileSync(path.join(cwd, 'layers', id + '.png'), canvas.toBuffer('image/png'))
+  const build = async (take, shapes) => {
+    const layers = path.join(cwd, 'layers of ' + take)
+    fs.mkdirSync(layers)
+    for (const [i, [id, box]] of Object.entries(shapes).entries()) {
+      const canvas = createCanvas(300, 380),
+        g = canvas.getContext('2d')
+      g.fillStyle = `hsl(${i * 40} 60% 50%)`
+      g.fillRect(...box)
+      fs.writeFileSync(path.join(layers, id + '.png'), canvas.toBuffer('image/png'))
+    }
+    await promisify(execFile)(process.execPath, ['tools/rig.mjs', layers, take], { cwd })
   }
-  await promisify(execFile)(process.execPath, ['tools/rig.mjs', 'layers', 'take'], { cwd })
+  await build('take', boxes)
+  const { lip_upper, mouth_inner, lip_lower, ...others } = boxes
+  await build('take-simple', { ...others, mouth: [138, 165, 24, 5] })
   const { live, setup, sources } = await import(pathToFileURL(path.join(cwd, 'tools/live.mjs')).href),
     tracker = path.join(cwd, 'tracker'),
     folder = path.join(cwd, 'take')
@@ -255,6 +298,21 @@ export async function checkFollow(offline, library, launch) {
     assert.equal(await p.textContent('#follow'), 'Follow my face')
     assert.ok(!(await p.isVisible('#center')))
     assert.deepEqual(errors, [])
+    await p.close()
+
+    // One closed line cannot open. The player says so and leaves it alone.
+    const simple = await live(path.join(cwd, 'take-simple'), { port: 0 })
+    try {
+      const s = await browser.newPage()
+      await s.goto(simple.url)
+      await s.waitForSelector('#follow:enabled')
+      await s.click('#follow')
+      await s.waitForFunction(() => /This mouth cannot open/.test(document.querySelector('#status').textContent))
+      await s.waitForFunction((t) => document.querySelector(t).value < -12, slider('Turn'))
+      assert.equal(await s.inputValue(slider('Mouth')), '0')
+    } finally {
+      simple.server.close()
+    }
     assert.equal(reports, 0, 'The tracker must not reach another address')
   } finally {
     await browser.close()
