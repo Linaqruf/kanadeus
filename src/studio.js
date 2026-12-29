@@ -255,6 +255,7 @@ $('guide').onclick = () =>
     ...(desk ? [guideLine('Artist previews', 'Select a detail to look closer. Pick an earlier preview to pause updates on the canvas. Follow latest returns to live progress. The PC library keeps these previews when you export.')] : []),
     guideLine('Compare', 'Choose Split. Drag the divider to compare the take with the original.'),
     guideLine('Inspect rig', 'Move across the green stage to guide the eyes during idle motion. Try a gesture or move a slider. Back to desk restores your review.'),
+    guideLine('Slow motion', 'Choose 1× on the playback bar to slow the scene down or repeat a section.'),
     guideLine('Revise', 'Pause and use the left or right arrow on the timeline to move by 0.01 seconds. Pin a detail and choose Keep note.'),
     guideLine('Finish', 'Choose Accept & finish on the rig you want to keep. Export your project or start a new commission.'),
     desk

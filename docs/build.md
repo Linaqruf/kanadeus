@@ -23,6 +23,7 @@ The build writes both ZIPs and their SHA-256 checksums to `dist/`. Open `Studio.
 | [studio.js](../src/studio.js) | Owns the current commission, selection and review actions |
 | [intake.js](../src/intake.js) and [brief.js](../src/brief.js) | Turn form choices into an assignment for the client to share |
 | [stage.js](../src/stage.js) and [inspect.js](../src/inspect.js) | Play a take, place a pin and compare painting details |
+| [pace.js](../src/pace.js) | Slow playback down and repeat a section |
 | [rig-preview.js](../src/rig-preview.js) | Play idle motion and let clients try gestures, expressions and poses without editing a take |
 | [video.js](../src/video.js) and [mp4.js](../src/mp4.js) | Encode the scene frame by frame and write it as an MP4 file |
 | [progress.js](../src/progress.js) | Show the reported phase or guided role and the PC library’s elapsed agent time |
