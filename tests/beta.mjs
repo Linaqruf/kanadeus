@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
+import { checkMoods } from './moods.mjs'
+import { checkRoots } from './roots.mjs'
 import { checkStorage } from './storage.mjs'
 import { configuredPort } from '../local/server.mjs'
 import { checkPace } from './pace.mjs'
@@ -93,6 +95,7 @@ console.log('PASS · public package, lesson media and matching commission tools'
 const library = fs.mkdtempSync(path.join(path.dirname(root), 'beta-qa-'))
 console.log(library)
 await checkStorage(library)
+await checkRoots(offline, library)
 if (process.platform === 'win32' && !linux) {
   const cmd = spawnSync(
     'cmd.exe',
@@ -155,6 +158,7 @@ const browser = await chromium.launch({
 })
 console.log(executablePath || channel, browser.version())
 const errors = []
+await checkMoods(offline, library, browser, url('Studio.html'))
 let server
 const art = createCanvas(512, 640)
 const g = art.getContext('2d')

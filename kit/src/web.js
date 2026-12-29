@@ -364,6 +364,8 @@ $('emotion').onchange = (e) => {
   settling = undefined
   if (id) motion.playExpression(id)
   else motion.stopExpression()
+  // A loop with the name of the expression moves the tail and the ears along.
+  motion.setLoop(id && Object.hasOwn(model.loops ?? {}, id) ? id : 'Idle')
   status(id ? 'Expression · ' + id : 'Idle · running locally')
 }
 $('motion').onchange = (e) => {

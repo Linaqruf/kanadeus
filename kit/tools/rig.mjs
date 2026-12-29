@@ -1,5 +1,7 @@
 import { authorScene, authorRepertoire } from '../src/dynamics.js'
 import { cutout, saveProof } from './cutout.mjs'
+import { rootBends } from '../src/roots.js'
+import { moodLoops, rigMoods } from '../src/moods.js'
 import { loadIkiModel } from '@ikijs/format'
 import { pack } from './bundle.mjs'
 import fs from 'node:fs'
@@ -81,6 +83,8 @@ if (
   program?.scene !== undefined ||
   program?.repertoire !== undefined ||
   program?.follow !== undefined ||
+  program?.roots !== undefined ||
+  program?.moods !== undefined ||
   program?.joins ||
   program?.pitch
 ) {
@@ -93,6 +97,29 @@ if (
     model.parts.sort((a, b) => z(a) - z(b)).forEach((p, i) => (p.order = i))
     const { layers, ...proof } = checkedStack.report
     report.cutout = { ...proof, layers: layers.length }
+  }
+  // Followers copy the finished bend, so the roots come first.
+  if (program?.roots !== undefined) {
+    rootBends(model, program.roots)
+    report.roots = program.roots
+  }
+  let mood
+  if (program?.moods !== undefined) {
+    const paint = new Map()
+    for (const id of Object.keys(program.moods?.tails ?? {})) {
+      const bytes = painted.get(id + '.png')
+      if (!bytes) throw Error('moods.tails names the missing layer ' + id + '.')
+      const image = await loadImage(bytes),
+        g = createCanvas(image.width, image.height).getContext('2d')
+      g.drawImage(image, 0, 0)
+      paint.set(id, g.getImageData(0, 0, image.width, image.height))
+    }
+    mood = rigMoods(model, program.moods, {
+      alpha: (id) => paint.get(id),
+      roots: program.roots,
+      follow: program.follow,
+      keepOrder: keep,
+    })
   }
   if (program?.follow !== undefined) {
     linkBends(model, program.follow)
@@ -109,6 +136,12 @@ if (
   if (program?.calibrate) report.calibration = await program.calibrate(model, report, order)
   if (program?.scene !== undefined) authorScene(model, program.scene)
   if (program?.repertoire !== undefined) authorRepertoire(model, program.repertoire)
+  if (mood) {
+    const made = (report.moods = moodLoops(model, program.moods, mood))
+    console.log('Moods', made.animal, '·', Object.entries(made.faces).map((pair) => pair.join(' → ')).join(', '))
+    if (made.cramped.length)
+      console.log('The canvas edge leaves the tail too little room for: ' + made.cramped.join(', ') + '. Add a margin for the full movement.')
+  }
   checkBudget(model.parts.length)
   data = JSON.stringify(model)
   const checked = loadIkiModel(data)
