@@ -42,3 +42,16 @@ npm run review -- take-01 check-01 --reference reference.png --painting take-01/
 The first command writes `painting.png` for the neutral character, `flattened.png` with its background restored and `cutout.json` with pixel counts and hashes. The check covers every visible RGBA sample at native resolution. It ignores RGB under zero alpha. A wrong color, missing pixel, double owner or exposed fill stops the build. The rig command repeats this check, assembles editable layers and writes a player and Iki model. A trusted optional fitting module can follow the output folder, as in `npm run rig -- --cutout parts-01 take-02 fit.mjs`. Use it for `follow` and `calibrate` only.
 
 **Review the actual rig separately.** Matching hashes prove the layered reconstruction. They cannot guarantee the artist chose good cuts, the right background or correct neutral visibility in the player. Open the saved model, compare the exported rest against the painting and inspect turns, blinks, mouth openings, weight shifts and spring settling. Look for bright seams, floating ink and duplicates. Repair mask ownership, hidden coverage or the rig where the error starts. Keep previous proofs. Use `--previous check-01` on a new review for a matched comparison.
+
+## Arms beside the body
+
+Look whose outline runs between arm and torso. In most standing poses the chest, waist or hip covers the inner side of a hanging arm. Then the visible edge of the arm is really the outline of the body.
+
+1. List `arm_L` and `arm_R` **below** `body`. The builder keeps the arms behind it and brings a forearm to the front as soon as its elbow bends. Parts that cover an arm and are listed above it, such as a side lock of hair, stay over it. If an arm would have to pass the body and stay behind such a part at once, the build stops and names the layers. List them in another order.
+2. Paint the hidden inner side of each arm up to its full width, with its own outline and the tone of the visible skin or sleeve beside it. Let that outline end well above the armpit, so a raised arm shows no open corner.
+3. Give the arm the round cap of the shoulder and cut toward the armpit, along a drawn fold if there is one. A shoulder left on the body stays behind as a stub when the arm rises.
+4. Give the dark outline between both to the body, including its soft edge. Leftover samples show up as a dotted line inside the raised arm.
+5. Continue hair or a braid that hangs behind the arm.
+6. Look for a shadow that the chest casts on the upper arm. It stays there when the arm rises. **Keep pixels** can't remove it, so agree on small arm movements or offer a redraw of the arms.
+
+Check each shoulder enlarged at 10°, 20° and the full 32° on a colored background, then with a bent elbow. A small full view hides all of these faults.
