@@ -84,3 +84,17 @@ Compare silhouette and light at viewing size before small details. For redraw re
 Use PRACTICE.md for the illustration sequence and framing priorities. In motion review, write your initial read from the numbered scenes and sheets 17–20 before opening the report. Compare pitch alone with weight shift alone. FINISH.md covers extra expressions, acting clips and the reveal.
 
 In guided work with specialists enabled, the rigger hands off a playable bind. The physics artist tunes secondary motion. The animator authors Rehearsal. With facial enabled, the facial performance artist polishes expression targets and face keys, then obtains a blind read through the coordinator. Give fresh readers only reader/ and collect votes before scoring with tools/faces.mjs. Use tools/pass.mjs and follow Dedicated motion passes in FINISH.md. Only the assigned agent works on each pass.
+
+## Look closely before you hand over
+
+A reduced overview hides these faults. Enlarge each one on a colored background, and look at it again at the size of the final picture.
+
+- Shoulders with raised arms, and bent elbows.
+- Jaw and ears on both turns.
+- Eyes at rest, half closed and closed.
+- Mouth at small openings.
+- Hair edges and roots.
+- Collar on a nod.
+- Sleeves, hem and shoes on a weight shift.
+
+Describe a fault you see with `npm run tips -- "what you see"` to get the usual cause, the fix and the guide section.
