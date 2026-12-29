@@ -4,6 +4,7 @@ import { poseAt, duration } from '../kit/src/acting.js'
 import { message } from './ui.js'
 import { rehearse } from '../kit/src/dynamics.js'
 import { rigPreview } from './rig-preview.js'
+import { showNote } from './ui.js'
 const $ = (id) => document.getElementById(id)
 const el = $('live'),
   sheet = $('sheet'),
@@ -357,8 +358,10 @@ $('play').onclick = () => {
 }
 $('rest').onclick = reset
 $('scrub').oninput = (e) => {
+  // Stopping the idle motion resets the slider, so read it first.
+  const at = +e.target.value
   stop()
-  seek(+e.target.value)
+  seek(at)
 }
 function canvasSize(canvas, { width, height }) {
   const s = Math.min(1, playerSize / Math.max(width, height))
@@ -482,7 +485,7 @@ export function events(place) {
       aim.hidden = true
       place({ ...position(), asset: current.id, x, y })
       $('note').focus()
-      $('note').scrollIntoView({ block: 'nearest' })
+      showNote()
       return
     }
     const [dx, dy] = dir,
