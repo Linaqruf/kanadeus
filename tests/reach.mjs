@@ -103,6 +103,21 @@ export async function checkReach(p, png) {
     return white
   })
   assert.ok(drawn > 10, 'The marked picture shows the arrow')
+
+  // The draft belongs to the first take. In another one the time cannot fit, whatever the playhead says.
+  await p.click('#close')
+  await p.fill('#scrub', '2')
+  await tap(0.3, 0.6)
+  await p.fill('#note', 'Settle later')
+  await importRig(p, slidingRig(png, 40), 'second.iki')
+  await p.fill('#scrub', '6')
+  await p.click('#endAt')
+  assert.match(await p.textContent('#toast'), /pinned to shape\.iki.*Show draft/)
+  await p.click('#returnPin')
+  await p.waitForFunction(() => document.querySelector('#sceneTitle').textContent === 'shape.iki')
+  await p.fill('#scrub', '6')
+  await p.click('#endAt')
+  assert.match(await anchor(), /2\.00 s to 6\.00 s/)
   await p.close()
   console.log('PASS · a note covers a stretch of the scene and points in a direction')
 }
