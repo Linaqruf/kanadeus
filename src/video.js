@@ -51,8 +51,13 @@ export async function sceneVideo({ width, height }, onProgress, signal) {
   canvas.width = even(width)
   canvas.height = even(height)
   const ctx = canvas.getContext('2d')
+  // An encoder can take long to answer. Cancel does not wait for it.
+  const cancelled = new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+  })
+  cancelled.catch(() => {})
   // A canvas without a context cannot become a video frame.
-  const config = await settings(canvas)
+  const config = await Promise.race([settings(canvas), cancelled])
   const frames = []
   let failure, avcC, colorSpace
   const encoder = new VideoEncoder({
@@ -71,13 +76,13 @@ export async function sceneVideo({ width, height }, onProgress, signal) {
   })
   try {
     encoder.configure(config)
-    const count = await film(fps, async (picture, i, total) => {
+    const count = await film(canvas, fps, async (picture, i, total) => {
       signal.throwIfAborted()
       if (failure) throw failure
       // Video has no transparency. Use the desk color of the pin previews.
       ctx.fillStyle = '#edf2ec'
       ctx.fillRect(0, 0, canvas.width, canvas.height)
-      ctx.drawImage(picture, 0, 0, canvas.width, canvas.height)
+      ctx.drawImage(picture, 0, 0)
       const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) })
       encoder.encode(frame, { keyFrame: i % fps === 0 })
       frame.close()
@@ -86,7 +91,8 @@ export async function sceneVideo({ width, height }, onProgress, signal) {
         await pause()
       } while (encoder.encodeQueueSize > 8 && !failure && !signal.aborted)
     })
-    await encoder.flush()
+    await Promise.race([encoder.flush(), cancelled])
+    signal.throwIfAborted()
     if (failure) throw failure
     if ((config.avc && !avcC) || frames.length !== count || frames.some((f, i) => i && f.at <= frames[i - 1].at))
       throw Error('The browser returned an incomplete video. Try again.')
