@@ -1,5 +1,6 @@
 // Point at a freshly extracted beta. Keep all user data outside the release.
 import assert from 'node:assert/strict'
+import { checkSoftAreas } from './soft.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -1331,6 +1332,7 @@ async function checkJourney(url, painting, layers) {
   console.log('PASS · cancelled import retains the agent request, delivery waits through Keep note')
   await p.close()
   console.log('PASS · phase reports, pause and overtime, rig inspection, reduced motion, withdrawal, acceptance and library return')
+  await checkSoftAreas(browser, offline, library)
   await checkMotionReview(painting, layers, read('shape.iki'))
 }
 

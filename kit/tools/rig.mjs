@@ -7,6 +7,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createCanvas, Path2D, loadImage } from '@napi-rs/canvas'
 import { checkBudget, layerReader, pngSize, linkBends, joinLayers, shapePitch } from '../src/rig.js'
+import { soften } from '../src/soft.js'
 import { assignmentArgs } from './settings.mjs'
 import { assessment } from '../src/commission.js'
 
@@ -82,6 +83,7 @@ if (
   program?.repertoire !== undefined ||
   program?.follow !== undefined ||
   program?.joins ||
+  program?.soft !== undefined ||
   program?.pitch
 ) {
   const model = JSON.parse(base)
@@ -106,6 +108,7 @@ if (
     shapePitch(model, program.pitch)
     report.pitch = program.pitch
   }
+  if (program?.soft !== undefined) report.soft = soften(model, program.soft)
   if (program?.calibrate) report.calibration = await program.calibrate(model, report, order)
   if (program?.scene !== undefined) authorScene(model, program.scene)
   if (program?.repertoire !== undefined) authorRepertoire(model, program.repertoire)

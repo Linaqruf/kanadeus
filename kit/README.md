@@ -95,6 +95,29 @@ export const follow = {
 
 The added paint shares the driver's bend and keeps its own texture. No extra slider or spring is created. The builder projects the bend at each piece's original position. Keep the trim within its driver's extent. Check the root and both ends during a fast reversal. Links apply before optional calibration and are saved in the model. Plain PNGs do not carry this metadata.
 
+### Soft areas and proportions
+
+Chest, belly, hips, thighs or upper arms can follow the body a little late and settle again. This is optional and experimental. Nothing moves unless the drawing or fitting module exports `soft`:
+
+```js
+export const soft = [
+  { name: 'Chest', areas: [{ at: [645, 620], size: [150, 150] }, { at: [835, 620], size: [150, 150] }], weight: 0.6, resize: true },
+  { name: 'Belly', areas: [{ at: [740, 900], size: [170, 140] }], weight: 0.4, amount: 0.5 }
+]
+```
+
+- `at` is the center and `size` the half width and half height, both in canvas pixels. The effect fades to zero at the edge of the area. Make it larger than the shape itself, so straps, folds and outlines bend with it.
+- If another layer covers part of the area, finish the drawing below it, including its shadow. The bounce uncovers a few pixels there, for example skin below the hem of a skirt.
+- `layer` is `body` unless you name another one, such as `arm_L` or `leg_R`. Pieces attached to that layer move along.
+- `weight` from 0 to 1 decides the character of the motion. A light area answers fast and stops early. A heavy one swings further, slower and longer.
+- `amount` from 0 to 1 scales the travel. Start low for firm clothing, such as a jacket or armor.
+- `resize: true` adds a size slider from -1 to 1. A larger area hangs lower and swings further. The choice stays in the idle, in the scene and after **Reset**. Original pixels remain unchanged at 0.
+- Several areas of one layer can have a size slider. The first one in the list also swings further when it grows. The others grow and hang lower, but keep their swing.
+
+The springs answer to body turn, lean, weight shift, breath and raised arms. Each area adds two sliders under **Accessory movement**, so you can check both ends by hand. The builder stops if an area would fold. Look at the outline, straps and patterns at size 1 with the lower end of the bounce. That is the widest stretch, and original pixels get softer there.
+
+A size slider bends the drawing. It can't add folds or paint. For a clearly different figure, draw that version and build a second take.
+
 ### Refine linework while preserving motion
 
 The atlas maps the full width and height of each crop to its mesh with transparent space around the tile. At native size this keeps the sample points on pixel centers. Check the actual render before revising delicate lines. A one-pixel thread can still soften in motion.
