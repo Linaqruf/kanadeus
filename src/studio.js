@@ -979,7 +979,9 @@ $('endAt').onclick = () => {
   else {
     stage.stop()
     const { seconds, neutral } = stage.position()
-    if (selected.id !== pin.asset || neutral || seconds < pin.seconds + 0.01)
+    // Compare the times on display. 1.12 + 0.01 is slightly more than 1.13 for a computer.
+    const step = (s) => Math.round(s * 100)
+    if (selected.id !== pin.asset || neutral || step(seconds) <= step(pin.seconds))
       return message('Move the playhead past ' + pin.seconds.toFixed(2) + ' s, then choose Set end time.')
     pin.until = seconds
   }

@@ -22,7 +22,35 @@ export async function checkReach(p, png) {
   await p.click('#endAt')
   assert.match(await anchor(), /2\.00 s to 4\.50 s/)
 
+  // One step of the slider after the pin is enough, at every point of the scene.
+  const refused = await p.evaluate(async () => {
+    const $ = (s) => document.querySelector(s)
+    const move = (hundredths) => {
+      $('#scrub').value = (hundredths / 100).toFixed(2)
+      $('#scrub').dispatchEvent(new Event('input'))
+    }
+    const wrong = []
+    const { left, top, width, height } = $('#art').getBoundingClientRect()
+    const at = { bubbles: true, isPrimary: true, pointerId: 1, clientX: left + width * 0.3, clientY: top + height * 0.6 }
+    for (let start = 0; start < 1000; start += 7) {
+      // Each step draws the rig. Let a computer without graphics hardware keep up.
+      await new Promise(requestAnimationFrame)
+      move(start)
+      for (const type of ['pointerdown', 'pointerup']) $('#art').dispatchEvent(new PointerEvent(type, at))
+      move(start + 1)
+      $('#endAt').click()
+      const expected = (start / 100).toFixed(2) + ' s to ' + ((start + 1) / 100).toFixed(2) + ' s'
+      if (!$('#anchor').textContent.includes(expected)) wrong.push(expected)
+    }
+    return wrong
+  })
+  assert.deepEqual(refused, [], 'The first step after the pin counts')
+
   // Placing the arrow returns to the pinned moment and keeps the pin.
+  await p.fill('#scrub', '2')
+  await tap(0.3, 0.6)
+  await p.fill('#scrub', '4.5')
+  await p.click('#endAt')
   await p.click('#arrowTo')
   assert.equal(await p.inputValue('#scrub'), '2')
   assert.match(await anchor(), /where the arrow should point/)
