@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createCanvas, Path2D, loadImage } from '@napi-rs/canvas'
-import { checkBudget, layerReader, pngSize, linkBends, joinLayers, shapePitch } from '../src/rig.js'
+import { checkBudget, layerReader, pngSize, linkBends, joinLayers, shapePitch, traceNote } from '../src/rig.js'
 import { assignmentArgs } from './settings.mjs'
 import { assessment } from '../src/commission.js'
 
@@ -126,6 +126,7 @@ console.log(
   'target range',
   report.commission.min + '–' + report.commission.max
 )
+for (const trace of report.loosePaint ?? []) console.log(traceNote(trace))
 fs.mkdirSync(output, { recursive: true })
 if (keep) saveProof(output, checkedStack)
 if (custom || keep) {

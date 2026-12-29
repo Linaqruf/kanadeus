@@ -157,6 +157,12 @@ if (fade.length >= 2)
       fade.map((p) => p.id).join(', ') +
       '. Check for two contours or a translucent cavity while speaking.'
   )
+if (info?.loosePaint?.length)
+  report.flags.push(
+    'Loose paint in ' +
+      info.loosePaint.map((l) => l.role).join(', ') +
+      '. Erase it or confirm that it belongs to the drawing.'
+  )
 if (info?.turn?.clamped?.length)
   report.flags.push('The turn solver reported a clamp. Compare both endpoints.')
 for (const [name, item] of Object.entries(info?.turn?.hairSide || {})) {

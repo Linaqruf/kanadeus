@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
+import { checkLoosePaint } from './specks.mjs'
 import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import { checkStorage } from './storage.mjs'
@@ -925,6 +926,7 @@ try {
     await assert.rejects(reopen(path.join(library, 'orders'), root, invalid), e =>
       e.code === 1 && /KANADEUS_PORT.*without quotes/.test(e.stderr) && !e.stderr.includes('    at '))
   console.log('PASS · repeat launch returns to the same installation and refuses a different library')
+  await checkLoosePaint(offline, library)
   const mobile = await open(local.url, 375, 812)
   await visit(mobile, true)
   await mobile.close()
