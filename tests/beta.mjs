@@ -5,6 +5,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
+import { checkRotation } from './rotation.mjs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { checkStorage } from './storage.mjs'
 import { configuredPort } from '../local/server.mjs'
@@ -113,6 +114,7 @@ const runLauncher = (command, body, env = {}) => {
     timeout: 7000,
   })
 }
+await checkRotation(offline, library)
 if (process.platform === 'linux' && linux) {
   const older = `[ "$1" = -e ] || exit 0
 exec "$NODE" -e "Object.defineProperty(process, 'versions', { value: { node: '22.0.0' } }); $2"`

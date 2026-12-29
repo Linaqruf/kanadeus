@@ -318,6 +318,14 @@ export function shapePitch(model, { angle = 10, down, up }) {
     Math.max(down, up) > 1
   )
     throw Error('Use a pitch angle between 0 and 30 and up/down fractions from 0 to 1.')
+  // With turn and nod in rigPlan the features have more stops than hair and face. Shaping only some of them would
+  // pull the face apart in a nod.
+  if (
+    [...model.parts, ...model.deformers].some(
+      ({ warp2d: g }) => g?.parameterY === 'ParamAngleY' && g.valuesY.join() !== '-30,0,30'
+    )
+  )
+    throw Error('pitch and rigPlan.nod both shape the nod. Use one of them.')
   const values = [-30, -angle, 0, angle, 30]
   const between = (a, b, t) => ({ offsets: a.offsets.map((v, i) => v + (b.offsets[i] - v) * t) })
   const expand = (a, b, c) => [a, between(b, a, down), b, between(b, c, up), c]

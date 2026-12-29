@@ -14,9 +14,9 @@
     "start": "node scripts/start.mjs"
   },
   "dependencies": {
-    "@ikijs/editor": "0.46.0",
-    "@ikijs/engine": "0.16.0",
-    "@ikijs/format": "0.15.0"
+    "@ikijs/editor": "0.61.0",
+    "@ikijs/engine": "0.17.2",
+    "@ikijs/format": "0.18.0"
   },
   "devDependencies": {
     "@napi-rs/canvas": "1.2.1",
