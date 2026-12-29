@@ -10,6 +10,7 @@ import { checkStorage } from './storage.mjs'
 import { configuredPort } from '../local/server.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
 import { chromium } from 'playwright-core'
+import { checkOneEar } from './jaw.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 const root = path.resolve(process.argv[2] || (process.platform === 'linux' ? 'dist/linux' : 'dist/windows'))
 const notices = ['LICENSE', 'NOTICE', 'IKI-LICENSE.txt']
@@ -1507,4 +1508,5 @@ async function checkMotionReview(painting, layers, model) {
   await tabs.close()
   console.log('PASS · stale tabs cannot silently finish or reopen a rig')
   console.log('PASS · guided motion review, specialist routing, approval and final delivery')
+  await checkOneEar(offline, library)
 }
