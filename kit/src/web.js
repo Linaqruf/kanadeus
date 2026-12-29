@@ -69,7 +69,6 @@ function transition(next) {
 }
 let settling
 function idle() {
-  settling = undefined
   defaults()
   transition('idle')
   motion = new IkiMotion(
@@ -77,6 +76,10 @@ function idle() {
     (id) => player.getParameter(id),
     (id, v) => player.setParameter(id, v)
   )
+  // The idle moves the head around the upright pose. If the rig starts at a drawn pose, ease over from it.
+  settling = model.parameters.some((p) => /^ParamAngle[XYZ]$/.test(p.id) && p.default)
+    ? { pose: {}, at: clock }
+    : undefined
   status('Idle · running locally')
 }
 function inspect(values) {
@@ -360,8 +363,8 @@ $('freeze').onclick = () => {
 $('emotion').onchange = (e) => {
   const id = e.target.value
   if (mode !== 'idle' || paused) idle()
+  else settling = undefined
   $('emotion').value = id
-  settling = undefined
   if (id) motion.playExpression(id)
   else motion.stopExpression()
   status(id ? 'Expression · ' + id : 'Idle · running locally')
@@ -370,7 +373,7 @@ $('motion').onchange = (e) => {
   const id = e.target.value
   if (!id) return
   if (mode !== 'idle' || paused) idle()
-  settling = undefined
+  else settling = undefined
   motion.playMotion(id, 0)
   $('motion').value = ''
   status('Gesture · ' + id)

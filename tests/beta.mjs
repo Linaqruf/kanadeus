@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { checkStorage } from './storage.mjs'
 import { configuredPort } from '../local/server.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
+import { checkDrawnPose } from './drawn.mjs'
 import { chromium } from 'playwright-core'
 import { createCanvas } from '@napi-rs/canvas'
 const root = path.resolve(process.argv[2] || (process.platform === 'linux' ? 'dist/linux' : 'dist/windows'))
@@ -104,6 +105,7 @@ if (process.platform === 'win32' && !linux) {
   assert.equal(cmd.status, 1, cmd.stderr)
   assert.match(cmd.stdout, /Install Node.js 24/)
 }
+await checkDrawnPose(offline, library)
 // Put a stand-in first on the PATH, such as an older Node.js or a browser.
 const runLauncher = (command, body, env = {}) => {
   const bin = fs.mkdtempSync(path.join(library, 'bin-'))
