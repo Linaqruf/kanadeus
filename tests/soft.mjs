@@ -46,6 +46,10 @@ export async function checkSoftAreas(browser, kit, folder) {
     missing: [[{ ...belly, layer: 'arm_L' }], /needs the layer arm_L/],
     together: [[belly, { ...belly, name: 'Waist' }], /Belly and Waist would fold/],
     shape: [[{ ...belly, areas: [{ at: [150, 300] }] }], /canvas pixels/],
+    huge: [[{ ...belly, areas: [{ at: [150, 300], size: [151, 50] }] }], /larger than the canvas/],
+    pattern: [[{ ...belly, layer: '.*' }], /name of a part/],
+    bracket: [[{ ...belly, layer: '(' }], /name of a part/],
+    word: [[{ ...belly, resize: 'no' }], /true or false/],
   }
   for (const [name, [soft, message]] of Object.entries(refused)) {
     assert.match(build(name, soft).stderr, message)

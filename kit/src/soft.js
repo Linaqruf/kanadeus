@@ -75,6 +75,8 @@ export function soften(model, list) {
   for (const item of list) {
     const { name, layer = 'body', areas, weight = 0.5, amount = 1, resize = false } = item ?? {}
     if (!letters.test(name ?? '')) throw Error('Name each soft area with up to 24 letters or digits.')
+    if (typeof layer !== 'string' || !/^\w+$/.test(layer)) throw Error(`Give the layer of ${name} as the name of a part, for example body.`)
+    if (typeof resize !== 'boolean') throw Error(`Use true or false for resize of ${name}.`)
     for (const [key, v] of Object.entries({ weight, amount }))
       if (!Number.isFinite(v) || v < 0 || v > 1) throw Error(`Use a ${key} from 0 to 1 for ${name}.`)
     if (
@@ -83,6 +85,8 @@ export function soften(model, list) {
       !areas.every((a) => [a?.at, a?.size].every((p) => p?.length === 2 && p.every(Number.isFinite)) && Math.min(...a.size) >= 4)
     )
       throw Error(`Give ${name} areas with at: [x, y] and size: [half width, half height] in canvas pixels.`)
+    if (areas.some(({ size: [w, h] }) => w > model.canvas.width / 2 || h > model.canvas.height / 2))
+      throw Error(`An area of ${name} is larger than the canvas. Size counts from the middle to the edge.`)
     const side = /^arm_([LR])$/.exec(layer)?.[1],
       wanted = side ? new RegExp(`^(arm|elbow|forearm)_${side}$`) : new RegExp(`^(${layer}|(piece|under|detail|swing)_${layer}__.+)$`)
     const parts = model.parts.filter((p) => wanted.test(p.id) && p.mesh)
