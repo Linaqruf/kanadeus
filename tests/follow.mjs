@@ -294,11 +294,46 @@ export async function checkFollow(offline, library, launch) {
     // Idle alone moves the ribbon by a few hundredths.
     assert.ok(Math.abs(peak[ribbon[0]]) > 0.2, 'The springs have to react to the followed head: ' + peak[ribbon[0]])
     await p.waitForFunction((s) => Math.abs(document.querySelector(s).value) < 4, slider('Tilt'))
+    // The camera sees nothing new. What the player says about a broken file has to stay readable.
+    await p.setInputFiles('#model', { name: 'broken.iki', mimeType: 'application/json', buffer: Buffer.from('{}') })
+    await p.waitForFunction(() => /version/.test(document.querySelector('#status').textContent))
+    await p.waitForTimeout(500)
+    assert.match(await p.textContent('#status'), /version/, 'The camera may not cover an error')
+    assert.equal(await p.textContent('#follow'), 'Stop camera')
+    await p.click('#home')
+    assert.equal(await p.textContent('#status'), 'No face in the picture')
     await p.click('#follow')
     assert.equal(await p.textContent('#follow'), 'Follow my face')
     assert.ok(!(await p.isVisible('#center')))
     assert.deepEqual(errors, [])
     await p.close()
+
+    // Until the camera answers, everything else keeps working and the wait can be cancelled.
+    const waiting = await browser.newPage()
+    await waiting.addInitScript(() => {
+      const get = MediaDevices.prototype.getUserMedia
+      MediaDevices.prototype.getUserMedia = async function (wish) {
+        await new Promise((resolve) => { window.answer = resolve })
+        const stream = await get.call(this, wish)
+        window.track = stream.getTracks()[0]
+        return stream
+      }
+    })
+    await waiting.goto(url)
+    await waiting.waitForSelector('#follow:enabled')
+    await waiting.click('#follow')
+    await waiting.waitForFunction(() => window.answer)
+    assert.ok(await waiting.isEnabled('#act'), 'The player stays usable')
+    const turn = await waiting.inputValue(slider('Turn'))
+    await waiting.waitForFunction(([s, v]) => document.querySelector(s).value !== v, [slider('Turn'), turn])
+    assert.equal(await waiting.textContent('#follow'), 'Stop camera')
+    await waiting.click('#follow')
+    assert.equal(await waiting.textContent('#status'), 'Camera off')
+    await waiting.evaluate(() => window.answer())
+    await waiting.waitForFunction(() => window.track?.readyState === 'ended')
+    assert.equal(await waiting.textContent('#follow'), 'Follow my face')
+    assert.equal(await waiting.textContent('#status'), 'Camera off')
+    await waiting.close()
 
     // Without its tracker the player must not blame the camera, and the camera goes off again.
     const broken = await browser.newPage()

@@ -69,7 +69,7 @@ function transition(next) {
   $('motion').value = ''
   $('emotion').value = ''
 }
-let face, closeCamera
+let face, closeCamera, starting, told
 // A mouth painted as one closed line only stretches when it should open. It keeps smiling instead.
 const speaks = () => model.parts.some((p) => p.id === 'mouth_inner' || p.id === 'mouth_open')
 // The idle never writes body, mouth and most other followed controls, so they are set here.
@@ -78,47 +78,77 @@ function followFace(dt) {
   for (const id of face.ids()) player.setParameter(id, face.apply(id, parameters.get(id).default))
   if (!closeCamera && face.done()) face = undefined
 }
-function followStatus() {
-  const text = {
+const cameraText = () =>
+  ({
     measuring: 'Look straight at the screen…',
     following: 'Following your face' + (speaks() ? '' : ' · This mouth cannot open'),
     lost: 'No face in the picture',
-  }[face.state()]
-  if (mode === 'idle' && !paused && $('status').textContent !== text) status(text)
+  })[face.state()]
+// Speak up only when something changes. An error or the name of a gesture would be gone after one picture otherwise.
+function followStatus() {
+  const text = cameraText()
+  if (text === told || mode !== 'idle' || paused) return
+  told = text
+  status(text)
 }
+const idleText = () => (closeCamera && told ? (told = cameraText()) : 'Idle · running locally')
 function cameraButtons() {
-  $('follow').textContent = closeCamera ? 'Stop camera' : 'Follow my face'
+  $('follow').textContent = closeCamera || starting ? 'Stop camera' : 'Follow my face'
   $('center').hidden = !closeCamera
 }
 $('live').hidden = !initial.live
 $('follow').onclick = () => {
   if (closeCamera) return closeCamera()
-  safely(async () => {
-    status('Starting the camera…')
-    const next = faceFollower((id) => (id === 'ParamMouthOpenY' && !speaks() ? undefined : parameters.get(id)))
-    try {
-      closeCamera = await openCamera(
-        (matrix, scores) => {
-          next.see(matrix, scores)
-          followStatus()
-        },
-        (reason) => {
-          closeCamera = undefined
-          next.see(null)
-          cameraButtons()
-          status(reason || 'Camera off', !!reason)
-        }
-      )
-    } catch (e) {
-      // The browser reports its own refusals as a DOMException.
-      if (!(e instanceof DOMException)) throw e
-      throw Error(e.name === 'NotAllowedError' ? 'Allow the camera in your browser, then try again.' : 'No camera could be opened.')
-    }
-    idle()
-    face = next
+  if (starting) {
+    starting = undefined
     cameraButtons()
+    status('Camera off')
+  } else startCamera()
+}
+// The browser may wait for an answer about the camera. Everything else keeps working until then.
+async function startCamera() {
+  const mine = (starting = {}),
+    next = faceFollower((id) => (id === 'ParamMouthOpenY' && !speaks() ? undefined : parameters.get(id)))
+  let close
+  cameraButtons()
+  status('Starting the camera…')
+  try {
+    close = await openCamera(
+      (matrix, scores) => {
+        if (face !== next) return
+        next.see(matrix, scores)
+        followStatus()
+      },
+      (reason) => {
+        if (!close || closeCamera !== close) return
+        closeCamera = undefined
+        next.see(null)
+        cameraButtons()
+        status(reason || 'Camera off', !!reason)
+      }
+    )
+    // Stopped in the meantime.
+    if (starting !== mine) return close()
+    starting = undefined
+    closeCamera = close
+    face = next
+    told = undefined
+    idle()
     status('Loading the face tracker…')
-  })
+  } catch (e) {
+    if (starting !== mine) return
+    starting = undefined
+    // The browser reports its own refusals as a DOMException.
+    status(
+      !(e instanceof DOMException)
+        ? e.message
+        : e.name === 'NotAllowedError'
+          ? 'Allow the camera in your browser, then try again.'
+          : 'No camera could be opened.',
+      true
+    )
+  }
+  cameraButtons()
 }
 $('center').onclick = () => face?.center()
 function idle() {
@@ -130,7 +160,7 @@ function idle() {
     (id) => player.getParameter(id),
     (id, v) => player.setParameter(id, face ? face.apply(id, v) : v)
   )
-  status('Idle · running locally')
+  status(idleText())
 }
 function inspect(values) {
   if (mode !== 'pose') {
@@ -409,7 +439,7 @@ $('freeze').onclick = () => {
   }
   paused = !paused
   $('freeze').textContent = paused ? 'Resume' : 'Pause'
-  status(paused ? 'Paused · pose held' : mode === 'scene' ? 'Rehearsing' : 'Idle · running locally')
+  status(paused ? 'Paused · pose held' : mode === 'scene' ? 'Rehearsing' : idleText())
 }
 $('emotion').onchange = (e) => {
   const id = e.target.value
@@ -418,7 +448,7 @@ $('emotion').onchange = (e) => {
   settling = undefined
   if (id) motion.playExpression(id)
   else motion.stopExpression()
-  status(id ? 'Expression · ' + id : 'Idle · running locally')
+  status(id ? 'Expression · ' + id : idleText())
 }
 $('motion').onchange = (e) => {
   const id = e.target.value
