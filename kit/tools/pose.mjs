@@ -149,7 +149,8 @@ for (const option of process.env.KANADEUS_BROWSER
 }
 
 // One cell is the crop at size/longer side, so that the aspect ratio of the crop is kept.
-const shots = []
+const shots = [],
+  notes = new Set()
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
   const errors = []
@@ -169,9 +170,23 @@ try {
     for (const [key, t] of takes.entries()) {
       const s = key ? scaleTo : 1
       const own = c.map((v) => v * s)
-      const missing = Object.keys(p.values).filter((id) => !t.model.parameters.some((q) => q.id === id))
+      // The player pins a value to the range of the take it draws, so say what is really shown.
+      const name = path.basename(path.resolve(t.dir)),
+        missing = []
+      for (const [id, value] of Object.entries(p.values)) {
+        const short = id.replace(/^Param/, ''),
+          q = t.model.parameters.find((q) => q.id === id)
+        if (!q) {
+          missing.push('no ' + short)
+          notes.add('Note: ' + name + ' has no ' + short + '.')
+        } else if (value < q.min || value > q.max) {
+          const shown = Math.min(Math.max(value, q.min), q.max)
+          missing.push(short + ' shows ' + +shown.toFixed(2))
+          notes.add('Note: ' + name + ' cannot reach ' + short + '=' + +value.toFixed(2) + ' and shows ' + +shown.toFixed(2) + '.')
+        }
+      }
       const png = await page.evaluate(([a, b, d, e, f]) => window.shotPose(a, b, d, e, f), [key, p.values, own, w, h])
-      row.push({ image: await loadImage(Buffer.from(png, 'base64')), take: path.basename(path.resolve(t.dir)), missing })
+      row.push({ image: await loadImage(Buffer.from(png, 'base64')), take: name, missing })
     }
     shots.push({ label: p.label, crop: c, k, w, h, row })
   }
@@ -211,7 +226,7 @@ for (const [i, s] of shots.entries()) {
     g.textBaseline = 'alphabetic'
     g.fillStyle = '#f4f1ea'
     g.font = 'bold 18px sans-serif'
-    g.fillText(s.label + (missing.length ? ' (no ' + missing.map((id) => id.replace(/^Param/, '')).join(', ') + ' in this take)' : ''), x + 8, y + 21, s.w - 16)
+    g.fillText(s.label + (missing.length ? ' (' + missing.join(', ') + ' in this take)' : ''), x + 8, y + 21, s.w - 16)
     g.fillStyle = '#c9c3b8'
     g.font = '15px sans-serif'
     g.fillText(name + ' · crop ' + s.crop.map(number).join(',') + ' · ' + number(s.k) + '×', x + 8, y + 40, s.w - 16)
@@ -259,4 +274,5 @@ function line(x1, y1, x2, y2) {
 }
 fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true })
 fs.writeFileSync(out, sheet.toBuffer('image/png'), { flag: 'wx' })
+for (const note of notes) console.log(note)
 console.log(out, cells + (cells === 1 ? ' cell' : ' cells') + (other ? ' with ' + opts.compare : '') + ', ' + sheet.width + 'x' + sheet.height + ' px.')

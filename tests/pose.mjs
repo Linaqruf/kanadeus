@@ -183,6 +183,34 @@ export async function checkPose(kit, folder) {
   const again = await picture('again', '--compare', 'take-b', '--pose', 'EyeLOpen=0.5', ...eye)
   assert.ok(Buffer.from(again.data).equals(Buffer.from(both.data)))
 
+  // An older take may not reach what the newer one does, or lack the control. Say so, in the note and on the sheet.
+  const reach = (name, max) => {
+    const model = JSON.parse(fs.readFileSync(path.join(cwd, 'take-b', 'character.iki'), 'utf8'))
+    model.parameters.push({ id: 'ParamReach', name: 'Reach', min: 0, max, default: 0 })
+    fs.mkdirSync(path.join(cwd, name))
+    fs.writeFileSync(path.join(cwd, name, 'character.iki'), JSON.stringify(model))
+  }
+  reach('take-wide', 30)
+  reach('take-short', 5)
+  const asked = (old, value) => pose('take-wide', old + value + '.png', '--compare', old, '--pose', 'Reach=' + value, '--size', '300')
+  const far = await asked('take-short', 30)
+  assert.match(far.stdout, /Note: take-short cannot reach Reach=30 and shows 5\.\r?\n/, 'Say what the older take shows: ' + far.stdout)
+  const edge = await asked('take-short', 5)
+  assert.doesNotMatch(edge.stdout, /Note:/, 'A value the older take reaches needs no note')
+  const lacking = await asked('take-b', 30)
+  assert.match(lacking.stdout, /Note: take-b has no Reach\.\r?\n/)
+  // The label strip of the older take holds more writing than the first one when it carries a note.
+  const writing = async (name, row) => {
+    const sheet = await decode(path.join(cwd, name + '.png')),
+      top = MARGIN + row * (BAND + 300 + MARGIN)
+    let n = 0
+    for (let y = top; y < top + BAND; y++) for (let x = MARGIN; x < sheet.width - MARGIN; x++) if (sheet.at(x, y).every((v) => v > 200)) n++
+    return n
+  }
+  assert.ok((await writing('take-short30', 1)) > 1.3 * (await writing('take-short30', 0)), 'The sheet says what the older take shows')
+  assert.ok(Math.abs((await writing('take-short5', 1)) - (await writing('take-short5', 0))) < 0.15 * (await writing('take-short5', 0)), 'No note when the value is reached')
+  assert.ok((await writing('take-b30', 1)) > 1.3 * (await writing('take-b30', 0)), 'The sheet says what the older take lacks')
+
   // Errors name what to change.
   await refuses(/Unknown control AngleXX\. Closest: AngleX, /, 'take-a', 'bad.png', '--pose', 'AngleXX=3')
   await refuses(/AngleZ=31 is outside the range of AngleZ, -30 to 30/, 'take-a', 'bad.png', '--pose', 'AngleZ=31')
