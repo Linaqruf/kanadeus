@@ -1,4 +1,5 @@
 import { $, tag, action, safe, modal, message, writingNote } from './ui.js'
+import { notices } from './notice.js'
 import { roles, maxRevisions, nextStage } from '../kit/src/studio.js'
 // Enabled only by the loopback server. The offline editions never fetch a project.
 const token = document.querySelector('meta[name="kanadeus-local"]')?.content
@@ -87,6 +88,7 @@ export function createLibrary({ current, showJob, deliver, flush, onProgress, le
     tail = result.catch(() => {})
     return result
   }
+  const notify = notices()
   const defaultTagline = $('tagline').textContent
   function heading() {
     $('tagline').textContent = item.title || defaultTagline
@@ -125,6 +127,7 @@ export function createLibrary({ current, showJob, deliver, flush, onProgress, le
       $('recentUpdates').hidden = !recent.length
       $('recentUpdates').querySelector('ol').replaceChildren(...recent.map(t => tag('li', t)))
       $('retry').hidden = state !== 'error'
+      notify(item.ticket, state, item.title)
       onProgress()
     } else status({ state: 'waiting', message: 'Paste the request into your desktop agent to begin.' })
   }
