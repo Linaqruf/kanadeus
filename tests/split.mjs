@@ -131,5 +131,107 @@ export async function checkSplit(kit, folder) {
   assert.notEqual(outside.status, 0)
   assert.match(outside.stderr, /Choose an area x,y,width,height inside 360 × 360/)
   assert.ok(!fs.existsSync(path.join(cwd, 'no.png')))
+  await checkLine(folder)
   console.log('PASS · one flat picture becomes an exact stack with clean edges, hidden paint and readable grid views')
+}
+// Two strands cover a brow on shaded skin. It must continue below them.
+async function checkLine(folder) {
+  const cwd = path.join(folder, 'split-line')
+  fs.mkdirSync(cwd)
+  const skin = createCanvas(size, size),
+    brow = createCanvas(size, size),
+    ring = createCanvas(size, size),
+    hair = createCanvas(size, size)
+  const g = skin.getContext('2d')
+  g.fillStyle = '#ffd9bd'
+  g.fillRect(20, 20, 320, 320)
+  const course = (ctx, width, color) => {
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.beginPath()
+    ctx.moveTo(80, 118)
+    ctx.quadraticCurveTo(170, 74, 280, 112)
+    ctx.stroke()
+  }
+  // The hair throws a narrow shadow here. The calm color of the face misses it.
+  course(g, 34, '#dba08a')
+  course(brow.getContext('2d'), 14, '#2a2430')
+  course(brow.getContext('2d'), 7, '#8b93b8')
+  const r = ring.getContext('2d')
+  r.strokeStyle = '#201818'
+  r.lineWidth = 6
+  r.beginPath()
+  r.arc(180, 250, 50, 0, 7)
+  r.stroke()
+  const h = hair.getContext('2d')
+  h.fillStyle = '#f3f3ee'
+  h.strokeStyle = '#1c1c2a'
+  h.lineWidth = 3
+  const strands = [[[150, 30], [186, 30], [172, 330], [160, 330]], [[218, 30], [330, 30], [330, 200], [228, 200]]]
+  for (const list of strands) {
+    h.beginPath()
+    for (const p of list) h.lineTo(...p)
+    h.closePath()
+    h.fill()
+    h.stroke()
+  }
+  const art = createCanvas(size, size)
+  for (const part of [skin, brow, ring, hair]) art.getContext('2d').drawImage(part, 0, 0)
+  fs.writeFileSync(path.join(cwd, 'reference.png'), art.toBuffer('image/png'))
+  const parts = [
+    { id: 'face', shapes: [[[18, 18], [342, 18], [342, 342], [18, 342]]] },
+    { id: 'brow_R', ink: true, shapes: [[[72, 104], [175, 74], [288, 98], [288, 124], [175, 114], [76, 132]]] },
+    { id: 'piece_face__50Ring', ink: true, shapes: [[[120, 190], [240, 190], [240, 310], [120, 310]]] },
+    { id: 'hair_front', shapes: strands },
+  ]
+  fs.writeFileSync(path.join(cwd, 'shapes.json'), JSON.stringify({ slack: 5, parts }))
+  const run = (tool, ...args) => spawnSync(process.execPath, [path.join(tools, tool), ...args], { cwd, encoding: 'utf8' })
+  const cut = run('split.mjs', 'shapes.json', 'parts-01')
+  assert.equal(cut.status, 0, cut.stderr)
+  const proof = run('cutout.mjs', 'parts-01', 'proof-01')
+  assert.equal(proof.status, 0, proof.stderr)
+  const load = async (name) => pixels(await loadImage(fs.readFileSync(path.join(cwd, 'parts-01', name + '.png'))))
+  // The whole layer is the visible source below its mask and the hidden paint.
+  const source = pixels(art)
+  const layer = async (name) => {
+    const px = await load('fills/' + name)
+    ;(await load('masks/' + name)).forEach((v, i, mask) => mask[i | 3] && (px[i] = source[i]))
+    return px
+  }
+  const found = await layer('brow_R'),
+    face = await layer('face'),
+    truth = pixels(brow),
+    front = pixels(hair)
+  let shifted = 0,
+    extra = 0,
+    columns = 0
+  for (let x = 88; x < 272; x++) {
+    const span = (px, least) => {
+      const list = []
+      for (let y = 60; y < 150; y++) if (px[(y * size + x) * 4 + 3] > least) list.push(y)
+      return list
+    }
+    const want = span(truth, 127),
+      got = span(found, 0),
+      middle = (want[0] + want.at(-1)) >> 1,
+      i = (middle * size + x) * 4
+    assert.ok(got.length && got.at(-1) - got[0] === got.length - 1, 'The brow is cut at x = ' + x)
+    shifted = Math.max(shifted, Math.abs((got[0] + got.at(-1) - want[0] - want.at(-1)) / 2))
+    if (x < 215) extra = Math.max(extra, got.length - want.length)
+    if (front[i + 3] !== 255) continue
+    columns++
+    ;[139, 147, 184].forEach((v, c) => assert.ok(Math.abs(found[i + c] - v) < 20, 'Unexpected brow color below the hair at x = ' + x))
+  }
+  assert.ok(columns > 60, 'The strands must cover the brow')
+  assert.ok(shifted <= 2.5, 'The covered brow left its course by ' + shifted + ' pixels')
+  assert.ok(extra <= 4, 'The brow took ' + extra + ' pixels of skin along')
+  // A raised brow uncovers the shaded skin around it, not the light tone of the face.
+  for (const x of [105, 125, 200, 210]) {
+    const i = (Math.round(118 - (44 * (x - 80)) / 90 + (22 * (x - 80) ** 2) / 90 ** 2) * size + x) * 4
+    assert.ok(found[i + 3], 'Expected the brow at x = ' + x)
+    ;[219, 160, 138].forEach((v, c) => assert.ok(Math.abs(face[i + c] - v) < 12, 'A pale brow shape stayed on the skin at x = ' + x))
+  }
+  // A ring crosses each slice twice. No bar may appear in it.
+  const { layers } = JSON.parse(fs.readFileSync(path.join(cwd, 'parts-01/manifest.json')))
+  assert.ok(!layers.find((l) => l.id === 'piece_face__50Ring').hidden, 'A line was drawn through the ring')
 }

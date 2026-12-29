@@ -221,6 +221,206 @@ function tones(rgb, known, w, h) {
     for (let c = 0; c < 3; c++) rgb[i * 3 + c] = main[best][c]
   }
 }
+// The paint right beside a line, continued below it. A shadow that falls across
+// a brow is there too, unlike in the calm color of the whole face.
+function beside(ref, w, h, core, test) {
+  let x0 = w,
+    y0 = h,
+    x1 = -1,
+    y1 = -1
+  for (let i = 0; i < core.length; i++) {
+    if (!core[i] && !test(i)) continue
+    x0 = Math.min(x0, i % w)
+    x1 = Math.max(x1, i % w)
+    y0 = Math.min(y0, Math.floor(i / w))
+    y1 = Math.max(y1, Math.floor(i / w))
+  }
+  const W = x1 - x0 + 1,
+    H = y1 - y0 + 1,
+    away = depth((j) => !core[(y0 + Math.floor(j / W)) * w + x0 + (j % W)], W, H, 4),
+    rgb = new Float32Array(W * H * 3),
+    known = new Uint8Array(W * H)
+  for (let j = 0; j < known.length; j++) {
+    const i = (y0 + Math.floor(j / W)) * w + x0 + (j % W)
+    if (away[j] < 4 || !test(i)) continue
+    known[j] = 1
+    for (let c = 0; c < 3; c++) rgb[j * 3 + c] = (ref[i] >>> (8 * c)) & 255
+  }
+  if (!known.includes(1)) return null
+  spread(rgb, known, W, H)
+  const out = new Float32Array(w * h * 3)
+  for (let j = 0; j < known.length; j++) {
+    const i = (y0 + Math.floor(j / W)) * w + x0 + (j % W)
+    for (let c = 0; c < 3; c++) out[i * 3 + c] = rgb[j * 3 + c]
+  }
+  return out
+}
+// Continue a drawn line below the parts in front. Cut it into slices across its
+// long side. Where a slice is free, it shows the course, width and colors of the
+// line. In between, a smooth curve joins both sides with the slices around it.
+function follow(ref, w, h, owner, shape, k, paper) {
+  let count = 0,
+    mx = 0,
+    my = 0
+  for (let i = 0; i < owner.length; i++)
+    if (owner[i] === k) {
+      count++
+      mx += i % w
+      my += Math.floor(i / w)
+    }
+  if (count < 12) return
+  mx /= count
+  my /= count
+  let xx = 0,
+    xy = 0,
+    yy = 0
+  for (let i = 0; i < owner.length; i++)
+    if (owner[i] === k) {
+      const x = (i % w) - mx,
+        y = Math.floor(i / w) - my
+      xx += x * x
+      xy += x * y
+      yy += y * y
+    }
+  const turn = Math.atan2(2 * xy, xx - yy) / 2,
+    ux = Math.cos(turn),
+    uy = Math.sin(turn)
+  const along = (i) => ((i % w) - mx) * ux + (Math.floor(i / w) - my) * uy,
+    across = (i) => (Math.floor(i / w) - my) * ux - ((i % w) - mx) * uy
+  let from = Infinity,
+    to = -Infinity,
+    low = Infinity,
+    high = -Infinity
+  for (let i = 0; i < owner.length; i++) {
+    if (!shape[i]) continue
+    from = Math.min(from, along(i))
+    to = Math.max(to, along(i))
+    low = Math.min(low, across(i))
+    high = Math.max(high, across(i))
+  }
+  from = Math.floor(from)
+  to = Math.ceil(to)
+  const at = (u, v) => {
+    const x = Math.round(mx + u * ux - v * uy),
+      y = Math.round(my + u * uy + v * ux)
+    return x < 0 || y < 0 || x >= w || y >= h ? -1 : y * w + x
+  }
+  const color = (u, v) => {
+    const x = Math.max(0, Math.min(w - 1.001, mx + u * ux - v * uy)),
+      y = Math.max(0, Math.min(h - 1.001, my + u * uy + v * ux)),
+      X = Math.floor(x),
+      Y = Math.floor(y),
+      a = x - X,
+      b = y - Y,
+      s = (i, c) => (ref[i] >>> (8 * c)) & 255,
+      i = Y * w + X
+    return [0, 1, 2].map((c) => (s(i, c) * (1 - a) + s(i + 1, c) * a) * (1 - b) + (s(i + w, c) * (1 - a) + s(i + w + 1, c) * a) * b)
+  }
+  // A slice counts when the line crosses it once, with free paint on both sides.
+  // A ring or a fork has no single course, so it stays as it is.
+  const slices = []
+  let forks = 0
+  for (let u = from; u <= to; u++) {
+    let first,
+      last,
+      seen = 0
+    for (let v = Math.floor(low) - 3; v <= high + 3; v += 0.5)
+      if (owner[at(u, v)] === k) {
+        first ??= v
+        last = v
+        seen++
+      }
+    if (!seen) continue
+    let free = true,
+      apart = 0
+    for (let v = first - 2; v <= last + 2; v += 0.5) {
+      const o = owner[at(u, v)]
+      if (o === undefined || (o > k && o !== paper)) free = false
+      else if (o !== k && v > first && v < last) apart++
+    }
+    if (apart > 2) forks++
+    else if (free) slices.push({ u, mid: (first + last) / 2, half: (last - first) / 2 + 0.25 })
+  }
+  if (slices.length < 4 || forks > slices.length / 4) return
+  // How much the whole line bends. A short piece alone says too little about it.
+  const moment = (p, f) => slices.reduce((a, s) => a + ((s.u - from) / (to - from)) ** p * f(s), 0),
+    [s0, s1, s2, s3, s4] = [0, 1, 2, 3, 4].map((p) => moment(p, () => 1)),
+    [t0, t1, t2] = [0, 1, 2].map((p) => moment(p, (s) => s.mid)),
+    det = s0 * (s2 * s4 - s3 * s3) - s1 * (s1 * s4 - s2 * s3) + s2 * (s1 * s3 - s2 * s2),
+    bend =
+      Math.abs(det) > 1e-9
+        ? (s0 * (s2 * t2 - t1 * s3) - s1 * (s1 * t2 - t1 * s2) + t0 * (s1 * s3 - s2 * s2)) / det / (to - from) ** 2
+        : 0
+  // The course beside a gap, from the free slices next to it. Positions are only
+  // known to half a pixel, so take the direction from a longer stretch.
+  const steps = 16,
+    stretch = Math.max(24, 8 * slices.map((s) => s.half).sort((a, b) => a - b)[slices.length >> 1])
+  const edge = (side, end) => {
+    const list = side.slice(0, 8),
+      n = list.length,
+      far = side.filter((s) => Math.abs(s.u - end.u) <= stretch).map((s) => [s.u - end.u, s.mid - bend * (s.u - end.u) ** 2]),
+      mu = far.reduce((a, [u]) => a + u, 0) / far.length,
+      mv = far.reduce((a, [, v]) => a + v, 0) / far.length,
+      span = far.reduce((a, [u]) => a + (u - mu) ** 2, 0),
+      slope = span ? far.reduce((a, [u, v]) => a + (u - mu) * (v - mv), 0) / span : 0
+    const colors = Array.from({ length: steps + 1 }, (_, j) => {
+      const sum = [0, 0, 0]
+      for (const s of list) color(s.u, s.mid + s.half * ((2 * j) / steps - 1)).forEach((v, c) => (sum[c] += v / n))
+      return sum
+    })
+    return {
+      u: end.u,
+      mid: mv - slope * mu,
+      slope,
+      half: list.reduce((a, s) => a + s.half, 0) / n,
+      colors,
+    }
+  }
+  const before = (j) => edge(slices.slice(0, j + 1).reverse(), slices[j]),
+    after = (j) => edge(slices.slice(j), slices[j]),
+    gaps = []
+  for (let j = 1; j < slices.length; j++)
+    if (slices[j].u - slices[j - 1].u > 1) gaps.push({ a: before(j - 1), b: after(j) })
+  // An open end runs on to the end of the rough shape and narrows there.
+  gaps.push({ b: after(0) }, { a: before(slices.length - 1) })
+  const out = new Uint32Array(owner.length)
+  for (let i = 0; i < out.length; i++) {
+    if (owner[i] <= k || owner[i] === paper || ref[i] >>> 24 !== 255) continue
+    const u = along(i),
+      v = across(i)
+    if (u < from || u > to || v < low - 40 || v > high + 40) continue
+    const gap = gaps.find(({ a, b }) => (!a || u > a.u) && (!b || u < b.u))
+    if (!gap) continue
+    const { a, b } = gap
+    let mid, half, t
+    if (a && b) {
+      const d = b.u - a.u
+      t = (u - a.u) / d
+      mid =
+        (2 * t ** 3 - 3 * t ** 2 + 1) * a.mid +
+        (t ** 3 - 2 * t ** 2 + t) * d * a.slope +
+        (3 * t ** 2 - 2 * t ** 3) * b.mid +
+        (t ** 3 - t ** 2) * d * b.slope
+      half = a.half + (b.half - a.half) * t
+    } else {
+      const e = a ?? b,
+        left = a ? to - u : u - from
+      if (!shape[i]) continue
+      t = a ? 0 : 1
+      mid = e.mid + (u - e.u) * e.slope + (u - e.u) ** 2 * bend
+      half = e.half * Math.min(1, Math.sqrt(left / (e.half * 4)))
+    }
+    if (Math.abs(v - mid) > half) continue
+    const p = ((v - mid) / half + 1) * (steps / 2),
+      j = Math.min(steps - 1, Math.floor(p)),
+      pick = (e, c) => e.colors[j][c] + (e.colors[j + 1][c] - e.colors[j][c]) * (p - j)
+    let value = 255 << 24
+    for (let c = 0; c < 3; c++)
+      value |= Math.round((a ? pick(a, c) * (b ? 1 - t : 1) : 0) + (b ? pick(b, c) * (a ? t : 1) : 0)) << (8 * c)
+    out[i] = value >>> 0
+  }
+  return out
+}
 export function split(ref, w, h, { parts, slack = Math.max(3, Math.round(Math.max(w, h) / 110)) }) {
   if (!Array.isArray(parts) || parts.length < 2) throw Error('Describe at least two parts from back to front.')
   if (parts.length > 200) throw Error('Describe up to 200 parts.')
@@ -356,6 +556,9 @@ export function split(ref, w, h, { parts, slack = Math.max(3, Math.round(Math.ma
     }
     for (const [i, k] of moves) owner[i] = k
   }
+  const bare = new Float32Array(n * 3),
+    under = new Uint8Array(n).fill(unknown),
+    continued = new Map()
   parts.forEach(({ id, ink }, k) => {
     if (!ink) return
     const values = []
@@ -366,17 +569,41 @@ export function split(ref, w, h, { parts, slack = Math.max(3, Math.round(Math.ma
     if (strong < 24) throw Error('No ink stands out inside ' + id + '. Check its shape.')
     const core = new Uint8Array(n)
     for (let i = 0; i < n; i++) if (shapes[k][i] && owner[i] < k && contrast(i, owner[i]) > strong * 0.45) core[i] = 1
-    // Follow the strong core outwards into its soft edge.
-    for (let ring = 0; ring < 3; ring++) {
+    // Follow the strong core outwards into its soft edge. Compare with the paint
+    // right beside the line, or a brow takes the shaded skin around it along.
+    const ground = beside(ref, w, h, core, (i) => shapes[k][i] && owner[i] < k)
+    const off = (i, c) => ((ref[i] >>> (8 * c)) & 255) - ground[i * 3 + c]
+    const way = [0, 0, 0]
+    if (ground) for (let i = 0; i < n; i++) if (core[i]) for (let c = 0; c < 3; c++) way[c] += off(i, c)
+    const length = Math.hypot(...way) || 1
+    // Only a change towards the ink belongs to the line. The last ring takes the
+    // faint tint of its rim, which would stay behind as a pale copy.
+    const belongs = (i, ring) => {
+      if (!ground) return ring < 3 && contrast(i, owner[i]) > Math.max(10, strong * 0.1)
+      if (ring === 3) return [0, 1, 2].some((c) => Math.abs(off(i, c)) > 5)
+      return way.reduce((a, v, c) => a + (v / length) * off(i, c), 0) > Math.max(10, strong * 0.1)
+    }
+    for (let ring = 0; ring < 4; ring++) {
       const more = []
       for (let i = 0; i < n; i++) {
-        if (core[i] || !shapes[k][i] || owner[i] >= k || contrast(i, owner[i]) <= Math.max(10, strong * 0.1)) continue
+        if (core[i] || !shapes[k][i] || owner[i] >= k || !belongs(i, ring)) continue
         const x = i % w
         if ((x && core[i - 1]) || (x < w - 1 && core[i + 1]) || core[i - w] || core[i + w]) more.push(i)
       }
       for (const i of more) core[i] = 1
     }
-    for (let i = 0; i < n; i++) if (core[i]) owner[i] = k
+    for (let i = 0; i < n; i++) {
+      if (!core[i]) continue
+      if (ground) {
+        under[i] = owner[i]
+        for (let c = 0; c < 3; c++) bare[i * 3 + c] = ground[i * 3 + c]
+      }
+      owner[i] = k
+    }
+  })
+  // Only now is it known which samples of a line the parts in front leave free.
+  parts.forEach(({ ink }, k) => {
+    if (ink) continued.set(k, follow(ref, w, h, owner, shapes[k], k, paper))
   })
 
   const layers = parts.map(({ id, role, ink }, k) => {
@@ -389,10 +616,16 @@ export function split(ref, w, h, { parts, slack = Math.max(3, Math.round(Math.ma
       if (owner[i] === k) {
         visible++
         mask[i] = 0xff000000
-      } else if (!ink && shapes[k][i] && owner[i] !== paper && owner[i] > k && ref[i] >>> 24 === 255) {
+      } else if (ink) {
+        const line = continued.get(k)?.[i]
+        if (!line) continue
+        hidden[i] = line
+        painted++
+      } else if (shapes[k][i] && owner[i] !== paper && owner[i] > k && ref[i] >>> 24 === 255) {
         // Only paint below a part in front. Everything else is original.
-        const o = paint.length === 3 ? 0 : i * 3
-        hidden[i] = ((255 << 24) | (paint[o + 2] << 16) | (paint[o + 1] << 8) | paint[o]) >>> 0
+        const from = under[i] === k ? bare : paint,
+          o = from.length === 3 ? 0 : i * 3
+        hidden[i] = ((255 << 24) | (from[o + 2] << 16) | (from[o + 1] << 8) | from[o]) >>> 0
         painted++
       }
     }
