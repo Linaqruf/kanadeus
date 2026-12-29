@@ -2,6 +2,7 @@ import { authorScene, authorRepertoire } from '../src/dynamics.js'
 import { cutout, saveProof } from './cutout.mjs'
 import { loadIkiModel } from '@ikijs/format'
 import { pack } from './bundle.mjs'
+import { clippedLine } from '../src/clipped.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -147,3 +148,4 @@ console.log(
   'controls, embedded PNG',
   report.atlas
 )
+for (const found of report.clippedPaint ?? []) console.log(clippedLine(found))

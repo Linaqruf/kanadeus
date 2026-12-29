@@ -95,6 +95,7 @@ for (const [i, { input, output }] of dynamics.frames.entries()) {
   poses['spring' + i] = { ...input, ...output }
 }
 import { inspect } from './inspection.mjs'
+import { clippedLine } from '../src/clipped.js'
 import { playback } from './playback.mjs'
 import { prepareReader } from './face-proof.mjs'
 const finishFile = path.join(take, 'finish.json')
@@ -159,6 +160,7 @@ if (fade.length >= 2)
   )
 if (info?.turn?.clamped?.length)
   report.flags.push('The turn solver reported a clamp. Compare both endpoints.')
+for (const found of info?.clippedPaint ?? []) report.flags.push(clippedLine(found))
 for (const [name, item] of Object.entries(info?.turn?.hairSide || {})) {
   if (item.tail?.lashToLock < 0)
     report.flags.push(

@@ -7,6 +7,7 @@ import {
   EditorDocument,
 } from '@ikijs/editor'
 import { loadIkiModel } from '@ikijs/format'
+import { clippedPaint } from './clipped.js'
 
 // The creation limit does not apply to opening an existing .iki.
 import { maxParts } from './commission.js'
@@ -591,6 +592,7 @@ function exportModel(measure, details, crops, width, height, makeCanvas, options
   })
   const data = JSON.stringify(doc.toIkiModel())
   const model = loadIkiModel(data)
+  const lost = clippedPaint(model, crops, rects)
   const inventory = all.map(({ role, bbox }) => ({ role, bbox }))
   for (const role of ink) {
     const { x, y, w, h } = crops.get(role)
@@ -612,6 +614,7 @@ function exportModel(measure, details, crops, width, height, makeCanvas, options
       atlas: [atlas.width, atlas.height],
       lidInk: ink,
       ...reports,
+      ...(lost.length && { clippedPaint: lost }),
     },
   }
 }
