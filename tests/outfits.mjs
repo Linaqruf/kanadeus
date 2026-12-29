@@ -150,7 +150,8 @@ export async function checkOutfits(browser, kit, folder) {
     head = middle(shifted, eyes, width) - middle(worn, eyes, width),
     dressed = middle(shifted, green, width) - middle(worn, green, width)
   assert.ok(head > 1, 'The weight must shift')
-  assert.ok(Math.abs(head - dressed) < 0.5, `The head moves ${head.toFixed(1)} px and the clothes ${dressed.toFixed(1)} px`)
+  // The edges are straight and land on whole pixels, so each of the two can be off by half a pixel.
+  assert.ok(Math.abs(head - dressed) < 1, `The head moves ${head.toFixed(1)} px and the clothes ${dressed.toFixed(1)} px`)
   await stance.fill('0')
 
   // The clothes stay on in the scene and after a reset.
