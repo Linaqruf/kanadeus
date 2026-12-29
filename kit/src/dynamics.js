@@ -139,6 +139,16 @@ export const extraScenes = (model) =>
 
 // Pre-solve in order so scrubbing back to a frame gives the same result.
 // Only an explicit ten-second Rehearsal can replace the common acting test.
+// Idle, gestures and scenes may all set the hair shade. Switching off its paint makes the choice hold in every one.
+export function showHairShade(model, on) {
+  for (const { bindings } of model.parts)
+    for (const b of bindings ?? [])
+      if (b.parameter === 'ParamHairShade' && b.channel === 'opacity') {
+        b.full ??= b.to
+        b.to = on ? b.full : b.from
+      }
+}
+
 export function rehearse(model, poseAt, duration, name = 'Rehearsal') {
   const { params, keys, step, read } = rigDynamics(model)
   const take = model.motions?.[name]?.[0]

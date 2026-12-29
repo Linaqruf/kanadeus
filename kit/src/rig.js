@@ -460,9 +460,12 @@ export function followFace(model) {
   const face = model.parts.find((p) => p.id === 'face')
   for (const part of model.parts) {
     if (part.id !== shadeId && part.id !== litId) continue
-    const { transform, deformer, warps, warp2d, mesh } = structuredClone(face)
-    Object.assign(part, { transform, deformer, warps, warp2d, mesh: { ...mesh, uvs: part.mesh.uvs } })
+    const { transform, deformer, warps, warp2d, mesh, bindings = [] } = structuredClone(face)
+    // The shade adds three movements of its own after those of the face.
+    if (part.id === shadeId) bindings.push(...part.bindings.slice(-3))
+    Object.assign(part, { transform, deformer, warps, warp2d, bindings, mesh: { ...mesh, uvs: part.mesh.uvs } })
     for (const key of ['deformer', 'warps', 'warp2d']) if (part[key] === undefined) delete part[key]
+    if (!bindings.length) delete part.bindings
   }
 }
 

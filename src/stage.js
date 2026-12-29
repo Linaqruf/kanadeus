@@ -1,7 +1,7 @@
 import { IkiPlayer } from '@ikijs/engine'
 import { loadIkiModel } from '@ikijs/format'
 import { poseAt, duration } from '../kit/src/acting.js'
-import { rehearse } from '../kit/src/dynamics.js'
+import { rehearse, showHairShade } from '../kit/src/dynamics.js'
 import { rigPreview } from './rig-preview.js'
 import { showNote } from './ui.js'
 const $ = (id) => document.getElementById(id)
@@ -115,22 +115,18 @@ $('physics').onclick = () => {
   if (!neutral) seek(seconds)
   else updatePin()
 }
-// The shadow of the fringe is a control of the rig. Change its default, which
-// playback, idle and every fixed pose fall back to.
+// The client can judge a rig without the shadow of the fringe. The choice holds for every moment and every take.
 let shaded = true
-const shadeOf = (m) => m?.parameters.find((p) => p.id === 'ParamHairShade')
 function syncShade() {
   const b = $('hairShade'),
-    shade = current?.kind === 'rig' && shadeOf(model)
+    shade = current?.kind === 'rig' && model.parameters.some((p) => p.id === 'ParamHairShade')
   b.hidden = !shade || $('review').hidden
   b.setAttribute('aria-pressed', String(shaded))
   b.title = shaded ? 'Compare without the shadow of the fringe' : 'Show the shadow of the fringe'
 }
 $('hairShade').onclick = () => {
   shaded = !shaded
-  const shade = shadeOf(model)
-  shade.default = shaded ? 1 : 0
-  engine.setParameter(shade.id, shade.default)
+  showHairShade(model, shaded)
   engine.renderFrame()
   syncShade()
 }
@@ -348,7 +344,7 @@ export async function load(asset, { frame = null, reference = null } = {}) {
       throw Error('Could not load the rig textures.')
     }
     model = parsed
-    if (!shaded && shadeOf(model)) shadeOf(model).default = 0
+    showHairShade(model, shaded)
     pose = next
     active = asset.id
     const s = Math.min(1, playerSize / Math.max(asset.width, asset.height))

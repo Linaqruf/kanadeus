@@ -8,8 +8,9 @@ import { createCanvas, loadImage } from '@napi-rs/canvas'
 
 // Skin with a dark line, a fringe of three strands and a painted shadow beside the
 // middle one, where the new shadow falls in a turn.
-const art = (options) => `
+const art = (options, extra = '') => `
 export const rigOptions = ${JSON.stringify(options)}
+${extra}
 const layer = (createCanvas, draw) => {
   const canvas = createCanvas(600, 760)
   draw(canvas.getContext('2d'))
@@ -50,17 +51,25 @@ export async function checkHairShade(studio, kit, folder) {
     fs.writeFileSync(path.join(cwd, name), body)
   }
   fs.symlinkSync(path.resolve(import.meta.dirname, '../node_modules'), path.join(cwd, 'node_modules'), 'junction')
-  const build = (name, options) => {
-    fs.writeFileSync(path.join(cwd, name + '.mjs'), art(options))
+  const build = (name, options, extra) => {
+    fs.writeFileSync(path.join(cwd, name + '.mjs'), art(options, extra))
     return spawnSync(process.execPath, ['tools/rig.mjs', '--draw', name + '.mjs', name], { cwd, encoding: 'utf8' })
   }
-  for (const [name, options] of [['plain', {}], ['shaded', { hairShade: '#d49c8c' }]]) {
-    const run = build(name, options)
+  // A client scene may key the shade like any other control, and a fitting module may move the face.
+  const keyed = `export const scene = (t) => ({ AngleX: 30 * Math.sin((Math.PI * t) / 5), HairShade: 1 })
+export const calibrate = (model) => {
+  const face = model.parts.find((p) => p.id === 'face')
+  face.bindings = [...(face.bindings ?? []), { parameter: 'ParamAngleX', channel: 'translateX', from: 6, to: -6 }]
+}`
+  for (const [name, options, extra] of [['plain', {}], ['shaded', { hairShade: '#d49c8c' }], ['keyed', { hairShade: '#d49c8c' }, keyed]]) {
+    const run = build(name, options, extra)
     assert.equal(run.status, 0, run.stderr)
   }
   const rig = (name) => JSON.parse(fs.readFileSync(path.join(cwd, name, 'character.iki'), 'utf8'))
   assert.ok(!rig('plain').parameters.some((p) => p.id === 'ParamHairShade'), 'The shade must be off by default')
   assert.ok(rig('shaded').parameters.some((p) => p.id === 'ParamHairShade'))
+  const [face, skin, shade] = ['face', 'hair_shade_skin', 'hair_shade'].map((id) => rig('keyed').parts.find((p) => p.id === id).bindings)
+  assert.deepEqual([skin, shade.slice(0, -3)], [face, face], 'The shade has to stay on a face that was moved later')
   assert.match(build('light', { hairShade: '#ffffff' }).stderr, /darker than the skin/)
   assert.match(build('word', { hairShade: 'brown' }).stderr, /true or to a #rrggbb color/)
 
@@ -114,6 +123,22 @@ export async function checkHairShade(studio, kit, folder) {
   assert.equal(compare(turned, await pose('Turn', 30)).length, 0, 'The shadow must stay off after the scene and a reset')
   await toggle.check()
   assert.equal(compare(shadedTurn, await look()).length, 0, 'The switch must bring the same shadow back')
+
+  // The scene keeps setting its control. The choice of the client wins.
+  const scene = async () => {
+    await p.getByRole('button', { name: 'Play scene' }).click()
+    await p.waitForFunction(() => /Scene · [23]\./.test(document.querySelector('#status').textContent))
+    await p.click('#freeze')
+    return look()
+  }
+  await show('keyed')
+  await toggle.uncheck()
+  const dark = await scene()
+  await toggle.check()
+  const back = compare(dark, await look()).length
+  assert.ok(back > 300, 'A scene that sets the shade may not bring it back, got ' + back + ' samples')
+  await toggle.uncheck()
+  assert.equal(compare(dark, await look()).length, 0)
   await p.close()
 
   // In the studio the choice holds for every moment and for the next take.
@@ -161,7 +186,12 @@ export async function checkHairShade(studio, kit, folder) {
   await button.waitFor()
   assert.equal(await button.getAttribute('aria-pressed'), 'false')
   assert.equal(compare(off, await at(moment)).length, 0, 'The shadow must stay off when the take returns')
+  await add('keyed')
+  const without = await at(2.5)
   await button.click()
+  assert.ok(compare(without, await at(2.5)).length > 60, 'The choice also holds in a scene that sets the shade')
+  await studio.selectOption('#take', { label: 'Rig 1 · shaded.iki' })
+  await studio.waitForFunction(() => document.querySelector('#sceneTitle').textContent === 'shaded.iki')
   assert.equal(compare(on.get(moment), await at(moment)).length, 0, 'The studio must bring the shadow back')
   console.log('PASS · the fringe casts a shadow in a turn, never at rest, and the client can turn it off')
 }
