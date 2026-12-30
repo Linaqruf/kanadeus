@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { checkTips } from './tips.mjs'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -144,6 +145,7 @@ exec "$NODE" -e "Object.defineProperty(process, 'versions', { value: { node: '22
   }
   console.log('PASS · graphical launcher keeps spaced paths intact and stops if no terminal is available')
 }
+await checkTips(offline)
 const channel = process.argv[3] || 'chrome'
 assert.ok(['chrome', 'msedge'].includes(channel), 'Choose chrome or msedge')
 // The kit's review tools read the same variable. An explicit channel wins.

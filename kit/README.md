@@ -49,6 +49,8 @@ Each take needs a self-contained .iki file. The builder also provides inspection
 
 The separate renderer loads the saved model, checks fixed poses and return to neutral and samples 101 frames of the rehearsal. Open the numbered sheets for likeness, poses, intermediate eyes and mouth, isolated controls, scene samples, paired comparisons, motion maps and fast moments. In 06-links, red pixels changed when only that group moved. Sheet 08 compares the same driver inputs with and without the saved springs through a reversal and stop. This is a separate six-second test at 60 Hz. Sheet 09 shows a standing character's weight shifts, waist and feet. The report compares the shoe region when the source bounds are available. Inspect the full PNGs in frames/ when something looks wrong. report.json records motion measurements, model hash, missing parameters and warnings. Geometric warnings come from the base rig before any custom calibration. A clean report cannot establish artistic quality. The agent must actually look at the images.
 
+If a sheet shows a fault and you do not know where to look, describe it with `npm run tips -- "shoulder tears when the arm rises"`. The best matches name the usual cause, what to do, how to check it and the guide section to read. `npm run tips` alone lists every title by topic.
+
 Drawing modules can export a synchronous or asynchronous `calibrate(model, report, order)` alongside paint. This function edits the assembled model in place before validation and export. It may return JSON notes. Use it for changes to part dependencies and mesh keyforms. Keep the drawing module with the saved model. Reimporting plain PNGs alone does not restore custom calibration.
 
 ## Layer contract
