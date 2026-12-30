@@ -83,7 +83,8 @@ export function authorScene(model, scene, name = 'Rehearsal', description = 'Cli
   ]
 }
 
-// Optional secondary performances. Keep existing expressions and gestures intact.
+// Optional secondary performances. Keep existing gestures intact. A face with the name of a built-in expression
+// replaces it, because newer versions of Iki bring more names of their own.
 // Values specify the intended expression at rest. Lids multiply so a blink still
 // closes them, and the mouth aperture is left to speech.
 export function authorRepertoire(model, book) {
@@ -104,7 +105,6 @@ export function authorRepertoire(model, book) {
   const { params, keys } = rigDynamics(model)
   const next = { ...model, expressions: [...(model.expressions ?? [])], motions: { ...model.motions } }
   for (const [id, values] of entries(book.faces, 8)) {
-    if (next.expressions.some((x) => x.id === id)) throw Error('Duplicate expression ' + id)
     const parameters = entries(values, 24).map(([key, target]) => {
       const parameter = 'Param' + key,
         p = params.get(parameter)
@@ -120,6 +120,7 @@ export function authorRepertoire(model, book) {
     })
     if (!parameters.some((p) => p.value !== (p.blend === 'multiply' ? 1 : 0)))
       throw Error('Empty expression ' + id)
+    next.expressions = next.expressions.filter((x) => x.id !== id)
     next.expressions.push({ id, description: id.replaceAll('_', ' '), parameters })
   }
   for (const [id, item] of entries(book.scenes, 3)) {

@@ -318,6 +318,14 @@ export function shapePitch(model, { angle = 10, down, up }) {
     Math.max(down, up) > 1
   )
     throw Error('Use a pitch angle between 0 and 30 and up/down fractions from 0 to 1.')
+  // With turn and nod in rigPlan the features have more stops than hair and face. Shaping only some of them would
+  // pull the face apart in a nod.
+  if (
+    [...model.parts, ...model.deformers].some(
+      ({ warp2d: g }) => g?.parameterY === 'ParamAngleY' && g.valuesY.join() !== '-30,0,30'
+    )
+  )
+    throw Error('pitch and rigPlan.nod both shape the nod. Use one of them.')
   const values = [-30, -angle, 0, angle, 30]
   const between = (a, b, t) => ({ offsets: a.offsets.map((v, i) => v + (b.offsets[i] - v) * t) })
   const expand = (a, b, c) => [a, between(b, a, down), b, between(b, c, up), c]
@@ -412,6 +420,7 @@ function standing(raw, details, { width, height }) {
 
 // Keep only measured crops in memory while reading registered PNGs.
 export function layerReader(names, makeCanvas, options = {}) {
+  if (options.rigPlan?.nod && !options.rigPlan.turn) throw Error('rigPlan.nod only works together with rigPlan.turn. Add turn or leave out nod.')
   if (!names.length) throw Error('Select the registered PNGs together.')
   checkBudget(names.length, 'painted layers')
   if (new Set(names).size !== names.length) throw Error('Duplicate PNG filename.')
@@ -554,6 +563,14 @@ function exportModel(measure, details, crops, width, height, makeCanvas, options
       onRigPlanResolved: (r) => (reports.plan = r),
     }
   )
+  // Iki shrinks a turn until the far eye stays on the painted face. Without room there nothing of it is left.
+  const left = reports.plan.effective['turn.amount']
+  if (options.rigPlan?.turn && reports.turn?.clamped.includes('eyeShift') && left < 0.1)
+    throw Error(
+      'rigPlan.turn leaves the head almost still, with ' +
+        Math.round(100 * left) +
+        ' % of its turn. An eye usually reaches the side of the painted face then. Continue the face paint outward behind the side hair, or leave out turn and nod.'
+    )
   checkBudget(raw.parts.length + details.length)
   if (details.length) {
     const added = details.map((detail) => detailPart(raw, detail, { width, height }))

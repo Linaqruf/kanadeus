@@ -99,6 +99,18 @@ The added paint shares the driver's bend and keeps its own texture. No extra sli
 
 The atlas maps the full width and height of each crop to its mesh with transparent space around the tile. At native size this keeps the sample points on pixel centers. Check the actual render before revising delicate lines. A one-pixel thread can still soften in motion.
 
+By default the chest slides and the features travel over the head by fixed amounts. A drawing or fitting module can ask for real rotations instead:
+
+```js
+export const rigOptions = {
+  rigPlan: { turn: { angle: 28 }, nod: { angle: 18 }, body: { angle: 10 } }
+}
+```
+
+The angles are degrees at the end of each control. The middle of the chest then leads its outline, the far side narrows and the near side opens. The head does the same, and `nod` needs `turn`. Layers on `piece_body__` ride along, so give jacket fronts and a ribbon layers of their own. The resting picture stays as it is. A rotation uncovers more than a slide, so paint the back hair and ears on behind the side locks and look at both full turns enlarged. Leave out `pitch` when you use `nod`.
+
+If an eye reaches close to the side of the painted face, the turn can come out much smaller than you asked for. Iki keeps the outer corner of the far eye inside the painted face and shrinks the whole turn until it fits, with nose and mouth. One pixel less room can halve it. The review then says how much of the turn is left. In the take's `inspection.json`, `turn.clamped` lists `eyeShift` and `turn.amount` under `plan.effective` is the share that is left. Below a tenth the build stops. A smaller angle rarely helps. Continue the face paint outward behind the side hair, or remove faint paint at the outer corner of the eye layer.
+
 For a split lock or fabric panel, draw the overlap first. These optional exports in a drawing module let the rigger tune the attachment and an everyday nod. Choose values from the character's own drawing.
 
 ```js
