@@ -109,6 +109,8 @@ export const rigOptions = {
 
 The angles are degrees at the end of each control. The middle of the chest then leads its outline, the far side narrows and the near side opens. The head does the same, and `nod` needs `turn`. Layers on `piece_body__` ride along, so give jacket fronts and a ribbon layers of their own. The resting picture stays as it is. A rotation uncovers more than a slide, so paint the back hair and ears on behind the side locks and look at both full turns enlarged. Leave out `pitch` when you use `nod`.
 
+If an eye reaches close to the side of the face, the turn can come out much smaller than you asked for. Iki keeps the outer corner of the far eye inside the painted face and shrinks the whole turn until it fits, with nose and mouth. One pixel less room can halve it. `turn.clamped` in the take's `inspection.json` then lists `eyeShift`, `turn.achieved` holds what is left, and the review flags a clamp. A smaller angle rarely helps. Continue the face paint outward behind the side hair, or remove empty or faint paint at the outer corner of the eye layer.
+
 For a split lock or fabric panel, draw the overlap first. These optional exports in a drawing module let the rigger tune the attachment and an everyday nod. Choose values from the character's own drawing.
 
 ```js

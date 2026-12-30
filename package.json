@@ -14,7 +14,7 @@
     "start": "node scripts/start.mjs"
   },
   "dependencies": {
-    "@ikijs/editor": "0.61.0",
+    "@ikijs/editor": "0.61.1",
     "@ikijs/engine": "0.17.2",
     "@ikijs/format": "0.18.0"
   },

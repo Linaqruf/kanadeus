@@ -24,6 +24,8 @@ export const paint = (createCanvas) => Object.fromEntries(Object.entries(boxes).
   return [id + '.png', c]
 }))
 `
+// The same drawing with both eyes further out, `room` pixels from the side of the face.
+const spread = (room) => `Object.assign(boxes, { eye_R: [${150 + room}, 150, 46, 26], eye_L: [${284 - room}, 150, 46, 26] })\n`
 const plan = (value) => 'export const rigOptions = ' + JSON.stringify({ rigPlan: value }) + '\n'
 const full = { turn: { angle: 28 }, nod: { angle: 18 }, body: { angle: 10 } }
 const pitch = 'export const pitch = { angle: 10, down: 0.54, up: 0.46 }\n'
@@ -67,6 +69,13 @@ export async function checkRotation(offline, library) {
   // The far eye gets narrower than on the sliding head.
   const eye = (model) => travel(model, 'eye_L', { ParamAngleX: 30 }).width / travel(model, 'eye_R', { ParamAngleX: 30 }).width
   assert.ok(eye(solid) < eye(flat) - 0.03, `The head turns as a solid form: ${eye(solid)} against ${eye(flat)}`)
+  // Without room beside the eyes Iki shrinks the turn. The guide sends the artist to these two fields.
+  const solved = (name) => JSON.parse(fs.readFileSync(path.join(cwd, 'take-' + name, 'inspection.json'), 'utf8')).turn
+  await Promise.all([build('near', plan(full) + spread(8)), build('tight', plan(full) + spread(7))])
+  const [free, near, tight] = ['solid', 'near', 'tight'].map(solved)
+  assert.ok(!free.clamped.length && !near.clamped.length)
+  assert.deepEqual(tight.clamped, ['eyeShift'], 'A turn that was cut down has to be named')
+  assert.ok(tight.achieved.eyeShift < 0.6 * near.achieved.eyeShift, `One pixel cuts the turn down: ${near.achieved.eyeShift} and ${tight.achieved.eyeShift}`)
   // At rest nothing moves.
   for (const p of flat.parts) {
     const a = landParts(flat, {}, [p.id]).get(p.id),
