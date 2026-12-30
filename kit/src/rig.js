@@ -7,6 +7,7 @@ import {
   EditorDocument,
 } from '@ikijs/editor'
 import { loadIkiModel } from '@ikijs/format'
+import { clippedPaint } from './clipped.js'
 
 // The creation limit does not apply to opening an existing .iki.
 import { maxParts } from './commission.js'
@@ -604,6 +605,8 @@ function exportModel(measure, details, crops, width, height, makeCanvas, options
     model,
     data,
     atlas,
+    // Fitting modules and joins change the meshes after this point, so the caller measures the model it saves.
+    clipped: (final) => clippedPaint(final, crops, rects),
     report: {
       canvas: { width, height },
       layers: inventory,

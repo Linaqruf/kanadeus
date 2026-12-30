@@ -13,6 +13,7 @@
   "src/acting.js",
   "src/base-commission.js",
   "src/blind.js",
+  "src/clipped.js",
   "src/commission.js",
   "src/dynamics.js",
   "src/finish.mjs",

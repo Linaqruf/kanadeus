@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { checkClippedPaint } from './clipped.mjs'
 import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -91,6 +92,7 @@ assert.ok(offline['tools/watch.mjs'] && offline['tools/travel.mjs'])
 assert.equal(JSON.parse(offline['package-lock.json']).name, JSON.parse(offline['package.json']).name)
 console.log('PASS · public package, lesson media and matching commission tools')
 const library = fs.mkdtempSync(path.join(path.dirname(root), 'beta-qa-'))
+await checkClippedPaint(offline, library)
 console.log(library)
 await checkStorage(library)
 if (process.platform === 'win32' && !linux) {
