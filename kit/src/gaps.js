@@ -47,8 +47,6 @@ export function findGaps(alpha, rest, width, height, least = 1) {
     flood()
     if (size < least) continue
     const samples = queue.slice(0, size)
-    let covered = 0
-    for (const i of samples) if (rest[i] >= solid) covered++
     let left = width,
       right = 0,
       bottom = 0
@@ -62,7 +60,6 @@ export function findGaps(alpha, rest, width, height, least = 1) {
     gaps.push({
       size,
       box: [left, top, right - left + 1, Math.floor(bottom / width) - top + 1],
-      covered: covered / size,
       samples,
     })
   }

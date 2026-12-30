@@ -217,10 +217,9 @@ try {
     finishConfig.soles
   )
   if (floor) report.floor = floor
-  const seams = await gapSpots([...open, ...found], report.height, (at, box) =>
+  await gapSheet(gapSpots([...open, ...found]), report, sheet, pictures.rest, (at, box) =>
     page.evaluate(([pose, box]) => window.openGap(pose, box), [poses[at] ?? at, box])
   )
-  await gapSheet(seams, report, sheet, pictures.rest)
   report.timeline = checks
   report.largestSteps = [...checks].sort((a, b) => b.meanMaxDelta - a.meanMaxDelta).slice(0, 5)
   const peakTimes = []

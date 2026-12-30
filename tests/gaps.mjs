@@ -10,7 +10,8 @@ import { createCanvas, loadImage } from '@napi-rs/canvas'
 const run = promisify(execFile)
 // The back hair misses paint behind the lock in front of it. The bun has a hole that belongs there.
 // A crowd of drawn openings in the body, larger and more than the tear, must not hide it.
-const art = (torn, crowd = false) => `
+// `hole` is an opening drawn into the lock itself. The tear opens right beside it.
+const art = (torn, crowd = false, hole = null) => `
 const layer = (createCanvas, draw) => {
   const canvas = createCanvas(300, 380)
   draw(canvas.getContext('2d'))
@@ -43,6 +44,7 @@ export const paint = (createCanvas) => ({
     g.fillStyle = '#8f6fb0'
     g.fillRect(70, 70, 160, 60)
     g.fillRect(222, 100, 26, 130)
+    if (${!!hole}) g.clearRect(${hole})
     oval(g, 150, 48, 34, 34, '#8f6fb0')
     g.globalCompositeOperation = 'destination-out'
     oval(g, 150, 34, 12, 12, '#000')
@@ -57,8 +59,8 @@ export async function checkGaps(kit, folder) {
     fs.writeFileSync(path.join(cwd, name), body)
   }
   fs.symlinkSync(path.resolve(import.meta.dirname, '../node_modules'), path.join(cwd, 'node_modules'), 'junction')
-  const review = async (name) => {
-    fs.writeFileSync(path.join(cwd, name + '.mjs'), art(name !== 'sound', name === 'crowd'))
+  const review = async (name, hole) => {
+    fs.writeFileSync(path.join(cwd, name + '.mjs'), art(name !== 'sound', name === 'crowd', hole))
     await run(process.execPath, ['tools/rig.mjs', '--draw', name + '.mjs', name], { cwd })
     await run(process.execPath, ['tools/review.mjs', name, 'check-' + name], { cwd })
     const report = JSON.parse(fs.readFileSync(path.join(cwd, 'check-' + name, 'report.json'), 'utf8'))
@@ -72,6 +74,7 @@ export async function checkGaps(kit, folder) {
   }
   const [torn, sound] = await Promise.all([review('torn'), review('sound')])
   const crowd = await review('crowd')
+  const beside = [await review('small-hole', [230, 172, 5, 6]), await review('large-hole', [226, 134, 18, 80])]
 
   const [gap] = torn.gaps
   assert.deepEqual(gap?.parts, ['hair_back', 'hair_front'], 'Name the two layers beside the tear')
@@ -96,21 +99,48 @@ export async function checkGaps(kit, folder) {
   assert.deepEqual(sound.gaps, [], 'A repaired rig and a drawn opening need no warning')
   assert.equal(sound.flags.length, 0)
   assert.ok(!fs.existsSync(sound.sheet))
-  for (const { limit, left } of [torn, sound]) assert.ok(!limit && !left.length, 'Nothing was left out here: ' + left)
+  for (const { limit, left } of [torn, sound, crowd]) assert.ok(!limit && !left.length, 'Nothing was left out here: ' + left)
 
-  // Drawn openings go before the limit of gaps per frame. What the limit still cuts is reported.
-  assert.deepEqual(crowd.gaps.map((g) => g.parts), [['hair_back', 'hair_front']], 'The drawn openings hid the tear')
-  assert.deepEqual(crowd.gaps[0].box, gap.box)
-  assert.equal(crowd.flags.length, 1)
-  assert.match(crowd.flags[0], /in the scene between hair_back and hair_front at \d+\.\d s/)
-  assert.ok(crowd.limit?.gaps > 0 && crowd.limit.frames > 0, 'Report the gaps the limit left out')
-  assert.equal(crowd.left.length, 1)
-  assert.match(crowd.left[0], new RegExp('left out ' + crowd.limit.gaps + ' gaps in ' + crowd.limit.frames + ' frames or poses'))
-  // Past twenty places the review stops opening gaps again. It counts them as well.
+  // A drawn opening beside the tear is there all the time. Only the moments of the tear belong in the report, and all of them.
+  assert.ok(!gap.poses.includes('rest') && gap.scene.length < 40, 'The seam is closed at rest and for most of the scene')
+  for (const { gaps, flags } of beside) {
+    assert.deepEqual(gaps, torn.gaps, 'A drawn opening beside the tear changed what the report says about it')
+    assert.deepEqual(flags, torn.flags)
+  }
+
+  // Drawn openings go before the limit of gaps per frame, so many of them neither hide the tear nor count as left out.
+  assert.deepEqual(crowd.gaps, torn.gaps, 'The drawn openings hid the tear')
+  assert.deepEqual(crowd.flags, torn.flags)
+
+  // What the limit cuts is reported. With a limit of zero that is every gap that has to be looked at.
+  const player = path.join(cwd, 'src/review-player.js'),
+    source = fs.readFileSync(player, 'utf8'),
+    none = source.replace('const limit = 24', 'const limit = 0')
+  assert.notEqual(none, source)
+  fs.writeFileSync(player, none)
+  const cut = await review('cut')
+  fs.writeFileSync(player, source)
+  assert.deepEqual(cut.gaps, [])
+  assert.ok(cut.limit?.frames >= gap.scene.length && cut.limit.gaps >= cut.limit.frames, 'Report the gaps the limit left out')
+  assert.equal(cut.left.length, 1)
+  assert.match(cut.left[0], new RegExp('left out ' + cut.limit.gaps + ' gaps in ' + cut.limit.frames + ' frames or poses'))
+
+  // Two seams side by side keep their own times.
   const { gapSpots } = await import(pathToFileURL(path.join(cwd, 'tools/gaps.mjs')))
-  const many = Array.from({ length: 23 }, (_, k) => ({ time: k / 10, more: k ? 0 : 2, gaps: [{ size: 50, box: [k * 40, 0, 4, 4], covered: 1 }] }))
-  const { spots, limit } = await gapSpots(many, 100, async () => ({ parts: ['hair_back', 'hair_front'] }))
-  assert.equal(spots.length, 1)
-  assert.deepEqual(limit, { frames: 1, gaps: 2, places: 3 })
+  const at = (time, size, ...parts) => ({ time, more: time ? 0 : 2, gaps: [{ size, box: [40, 0, 4, 4], parts }] })
+  const { spots, limit } = gapSpots([
+    at(0, 50, 'body', 'leg_L'),
+    at(1, 60, 'body', 'leg_R'),
+    at(2, 70, 'body', 'leg_L'),
+    // The space between both legs touches three parts. It belongs to the seam that is already listed.
+    at(3, 65, 'leg_R', 'body', 'leg_L'),
+    // A hole beside one part only stays on its own, even when it is the largest.
+    at(4, 90, 'body'),
+  ])
+  assert.deepEqual(
+    spots.map(({ parts, scene, worst }) => [parts.join(), scene, worst.time]),
+    [['body', [4], 4], ['body,leg_L', [0, 2, 3], 2], ['body,leg_R', [1], 1]]
+  )
+  assert.deepEqual(limit, { frames: 1, gaps: 2 })
   console.log('PASS · the review finds background inside the character, names both layers, ignores drawn openings and reports what its limits leave out')
 }

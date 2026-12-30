@@ -69,50 +69,92 @@ window.openRig = async (source, viewHeight) => {
     return landParts(rig, Object.fromEntries(known.filter(([id]) => ids.has(id))), rig.parts.map((p) => p.id))
   }
   const still = landed({})
-  // How far a part has carried the paint at this point, in samples.
-  function shift(id, [x, y], now) {
+  // A part without a mesh is one rectangle.
+  const triangles = new Map(rig.parts.map((p) => [p.id, p.mesh?.indices ?? [0, 1, 2, 1, 2, 3]]))
+  const place = ([x, y]) => [(x + 0.5) / scale - width / 2, height / 2 - (y + 0.5) / scale]
+  // Where a sample was at rest, carried back by the triangle of the part that lies under `on`.
+  // `inside` is below zero if the part has no triangle there.
+  function atRest(id, on, sample, now) {
     const at = now.get(id),
-      from = still.get(id)
-    const mx = x / scale - width / 2,
-      my = height / 2 - y / scale
-    let near = 0,
-      best = Infinity
-    for (let i = 0; i < at.length; i += 2) {
-      const d = (at[i] - mx) ** 2 + (at[i + 1] - my) ** 2
-      if (d < best) [near, best] = [i, d]
+      from = still.get(id),
+      corners = triangles.get(id),
+      [px, py] = place(on),
+      [qx, qy] = place(sample)
+    let inside = -Infinity,
+      rest = sample
+    for (let i = 0; i < corners.length && inside < 0; i += 3) {
+      const [a, b, c] = [2 * corners[i], 2 * corners[i + 1], 2 * corners[i + 2]]
+      const [ux, uy, vx, vy] = [at[b] - at[a], at[b + 1] - at[a + 1], at[c] - at[a], at[c + 1] - at[a + 1]]
+      const area = ux * vy - uy * vx
+      if (!area) continue
+      const share = (x, y) => {
+        const s = ((x - at[a]) * vy - (y - at[a + 1]) * vx) / area,
+          t = ((y - at[a + 1]) * ux - (x - at[a]) * uy) / area
+        return [1 - s - t, s, t]
+      }
+      // Paint on the rim of a mesh can miss it by a hair, so take the nearest triangle.
+      const least = Math.min(...share(px, py))
+      if (least <= inside) continue
+      inside = least
+      const [r, s, t] = share(qx, qy)
+      rest = [
+        Math.floor((r * from[a] + s * from[b] + t * from[c] + width / 2) * scale),
+        Math.floor((height / 2 - r * from[a + 1] - s * from[b + 1] - t * from[c + 1]) * scale),
+      ]
     }
-    return [(at[near] - from[near]) * scale, (from[near + 1] - at[near + 1]) * scale]
+    return { rest, inside }
   }
-  // Follow each point of the outline back with the part beside it. If the gap was
-  // clear there at rest, it is an opening that was drawn and only travelled.
-  // Returns the parts beside a tear, or nothing.
-  function trace(gap, alpha, now) {
-    const sides = new Map()
-    let points = 0,
-      torn = 0
-    for (const { part, gap: [x, y] } of outline(gap, alpha, v.width, v.height)) {
-      const id = player.hitTest(part[0] + 0.5, part[1] + 0.5)
+  // Follow the outline of a gap back to rest with the parts beside it. If the gap was clear there, it is an
+  // opening that was drawn and only travelled. Often every part that reaches a point agrees, which needs no
+  // drawing. The other points stay open. Returns nothing for an opening.
+  function follow(gap, alpha, now) {
+    const points = outline(gap, alpha, v.width, v.height),
+      open = []
+    let torn = 0,
+      clear = 0
+    for (const point of points) {
+      const were = new Set()
+      for (const id of now.keys()) {
+        const { rest, inside } = atRest(id, point.part, point.gap, now)
+        if (inside > -0.05) were.add(painted(covered, v.width, v.height, ...rest))
+      }
+      if (were.size !== 1) open.push(point)
+      else if (were.has(true)) torn++
+      else clear++
+    }
+    // Half of the outline is enough to rule a tear out.
+    return clear < points.length / 2 ? { gap, points, open, torn, clear } : null
+  }
+  // Ask the player for the part on top at the points that are still open, which is slow.
+  // Returns the parts beside a tear, the longest side first, or nothing.
+  function sides({ points, open, torn, clear }, now) {
+    const top = ({ part: [x, y] }) => player.hitTest(x + 0.5, y + 0.5)
+    for (const point of open) {
+      const id = top(point)
       if (!id) continue
-      const [dx, dy] = shift(id, part, now)
-      sides.set(id, (sides.get(id) ?? 0) + 1)
-      points++
-      if (painted(covered, v.width, v.height, Math.round(x - dx), Math.round(y - dy))) torn++
+      if (painted(covered, v.width, v.height, ...atRest(id, point.part, point.gap, now).rest)) torn++
+      else if (++clear >= points.length / 2) return null
     }
-    return torn > points / 2 ? [...sides].sort((a, b) => b[1] - a[1]).map(([id]) => id) : null
+    if (torn <= clear) return null
+    const count = new Map()
+    for (const id of points.map(top)) if (id) count.set(id, (count.get(id) ?? 0) + 1)
+    return [...count].sort((a, b) => b[1] - a[1]).map(([id]) => id)
   }
-  // With more than eight gaps in a frame, drop the drawn openings here, so that
-  // many of them cannot hide a tear: a gap that was clear all over at rest, then
-  // one that traces back to a clear spot. Tracing takes time, so only the 24
-  // largest are traced. `more` counts the ones that nobody looked at.
+  // Follow every gap back in its own frame. A seam can be open at one time and closed at the next, with a drawn
+  // opening beside it in both. Drawn openings go before the limit.
+  // `more` counts the gaps past it, which nobody looked at.
+  const limit = 24
   const gaps = (values) => {
     const alpha = cover(),
       all = findGaps(alpha, covered, v.width, v.height, least),
-      open = all.length > 8 ? all.filter((gap) => gap.covered > 0) : all,
-      now = open.length > 8 ? landed(values) : null,
-      kept = now ? open.slice(0, 24).filter((gap) => trace(gap, alpha, now)) : open
+      now = all.length ? landed(values) : null,
+      left = all.map((gap) => follow(gap, alpha, now)).filter(Boolean)
     return {
-      gaps: kept.map(({ size, box, covered }) => ({ size, box, covered })),
-      more: Math.max(0, open.length - 24),
+      gaps: left.slice(0, limit).flatMap((found) => {
+        const parts = sides(found, now)
+        return parts ? [{ size: found.gap.size, box: found.gap.box, parts }] : []
+      }),
+      more: Math.max(0, left.length - limit),
     }
   }
   window.capturePose = (values) => {
@@ -120,25 +162,17 @@ window.openRig = async (source, viewHeight) => {
     const found = gaps(values)
     return { png: v.toDataURL('image/png').split(',')[1], ...change(rest, pixels()), ...found }
   }
-  // Open one gap again. Name the parts beside it, or return nothing for a natural opening.
+  // Open one gap again for its pictures.
   window.openGap = (pose, box) => {
-    const shot = () => v.toDataURL('image/png').split(',')[1]
-    const values = typeof pose === 'number' ? scenePose(pose) : pose
-    render(values)
-    const alpha = cover()
-    const gap = findGaps(alpha, covered, v.width, v.height, least).find((g) => g.box.join() === box.join())
-    const parts = gap && trace(gap, alpha, landed(values))
-    if (!parts) return null
+    render(typeof pose === 'number' ? scenePose(pose) : pose)
+    const gap = findGaps(cover(), covered, v.width, v.height, least).find((g) => g.box.join() === box.join())
+    if (!gap) throw Error('The background gap at ' + box + ' is not there when its pose is drawn again.')
     const mark = canvas(v.width, v.height),
       g = mark.getContext('2d')
     g.drawImage(v, 0, 0)
     g.fillStyle = '#ff0a78'
     for (const i of gap.samples) g.fillRect(i % v.width, Math.floor(i / v.width), 1, 1)
-    return {
-      parts,
-      seen: shot(),
-      marked: mark.toDataURL('image/png').split(',')[1],
-    }
+    return [v, mark].map((c) => c.toDataURL('image/png').split(',')[1])
   }
   // Every trial sees exactly the same ten seconds. Keep every consecutive
   // measurement and twenty full-motion samples, including short blinks.
