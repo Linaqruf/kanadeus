@@ -28,11 +28,14 @@ export function stem(word) {
 }
 
 // Lower case words without the common ones, as stems, in the order they came.
-// "does not move" is the opposite of "moves", so it has to survive as a word of its own.
+// "does not move" is the opposite of "moves", so it has to survive as a word of its own. "swings too much" is a third
+// thing. Without a word of its own a skirt that swings too much would find the tip for its hem.
 export const stems = (text) =>
   String(text)
     .toLowerCase()
     .replace(/(\bnot|\bnever|\bcannot|n['’]t|\bno longer) (?:mov|swing|sway)\w*/g, ' motionless')
+    .replace(/\b(?:mov|swing|sway|bounc|wobbl|jiggl)\w* (?:\w+ )?(?:too (?:much|far|hard|wildly|long)|a lot|wildly)\b/g, ' overswing')
+    .replace(/\btoo much (?:mov|swing|sway|bounc|wobbl|jiggl)\w*/g, ' overswing')
     .replace(/[^a-z0-9]+/g, ' ')
     .split(' ')
     .filter((w) => w.length > 1 && !stop.has(w))

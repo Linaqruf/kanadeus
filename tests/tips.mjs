@@ -56,6 +56,17 @@ const synonyms = [
   // A negation turns the meaning around. Without it another entry would fit.
   ['the tail does not move', 'still-channel'],
   ["her ribbon doesn't swing", 'still-channel'],
+  // Too much is a third thing, whatever part it is about.
+  ['earring swings too much', 'never-settles'],
+  ['earring moves too much', 'never-settles'],
+  ['the necklace bounces around a lot', 'never-settles'],
+  ['skirt swings too much', 'never-settles'],
+  ['her scarf keeps swinging way too far', 'never-settles'],
+  ['too much sway in the cape', 'never-settles'],
+  ['the pendant does not move', 'still-channel'],
+  // The same parts in a question about something else.
+  ['her earring slips off when the head turns', 'face-accessory'],
+  ['the ribbon peels off the braid when it swings', 'trim-peels-away'],
   ['black edge around the hair', 'soft-edge-fringe'],
   ['hair keeps swinging forever', 'never-settles'],
   ['elbow looks broken', 'elbow-sleeve'],
@@ -70,6 +81,7 @@ const unrelated = [
   'invoice for the client payment',
   'weather tomorrow in Paris',
   'my tree has an arm',
+  'the hand moves too much',
   'qwxz',
   'the and of',
 ]
