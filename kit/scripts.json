@@ -4,6 +4,7 @@
   "build": "node tools/bundle.mjs",
   "rig": "node tools/rig.mjs",
   "refine": "node tools/refine.mjs",
+  "pose": "node tools/pose.mjs",
   "review": "node tools/review.mjs",
   "agent:preview": "node tools/brief.mjs"
 }

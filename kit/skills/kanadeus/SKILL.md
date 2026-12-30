@@ -56,7 +56,7 @@ Read commission.json when present. A conversational request is enough. Honor the
 
 For original pixels use `npm run rig -- --cutout parts-01 take-01` and supply `take-01/painting.png` to review. For redraw build with `npm run rig -- --draw art-01.mjs take-01` or `npm run rig -- layers take-01`. Run only drawing modules you authored or verified. Follow START.md for setup. Install missing dependencies only with client approval. Keep the original artwork and each revision in separate paths.
 
-Run `npm run review -- take-01 check-01 --reference reference.png --painting painting-01.png`. Omit unavailable inputs, explain why and never claim a comparison you could not make. For an extended illustration, use `--crop x,y,width,height` to compare just the region seen in the original. Reuse this rectangle between takes.
+Run `npm run review -- take-01 check-01 --reference reference.png --painting painting-01.png`. Omit unavailable inputs, explain why and never claim a comparison you could not make. For an extended illustration, use `--crop x,y,width,height` to compare just the region seen in the original. Reuse this rectangle between takes. To judge one pose or one joint, run `npm run pose -- take-01 look-01.png --pose ArmR=40,ElbowR=-100 --crop x,y,width,height --grid 50`: it renders straight into the crop at 3× or more on a colored background, so tears and peeking paint show, and `--compare take-00` adds the earlier take. Look at the picture and read positions off the grid.
 
 Open the actual numbered sheets with your image viewer. Use the full frames for fine details. The renderer opens the saved model independently. A passing report cannot judge likeness.
 

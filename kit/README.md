@@ -51,6 +51,24 @@ The separate renderer loads the saved model, checks fixed poses and return to ne
 
 Drawing modules can export a synchronous or asynchronous `calibrate(model, report, order)` alongside paint. This function edits the assembled model in place before validation and export. It may return JSON notes. Use it for changes to part dependencies and mesh keyforms. Keep the drawing module with the saved model. Reimporting plain PNGs alone does not restore custom calibration.
 
+### Look closely at one pose
+
+The review sheets are small and on white. To judge a shoulder, a bent elbow, a jaw line or an eye, render that pose straight into a crop at a larger size on a colored background:
+
+```sh
+npm run pose -- take-01 look-01.png --pose ArmR=40,ElbowR=-100 --pose AngleZ=30 --crop 420,300,500,500 --grid 50
+npm run pose -- take-01 face-01.png --crop 520,120,360,300 --size 1200 --compare take-00
+```
+
+- **Poses.** Each `--pose` is one cell, written as `Name=value` pairs without the `Param` prefix. Without `--pose` the cell shows the resting pose. Every control that is not named stays at its default and physics does not run, so a second run gives the same picture. An unknown name lists the closest controls, and a value outside the range of the control names the range.
+- **Crops.** `--crop x,y,width,height` is in canvas pixels. Give it once for all poses or once per pose. Without it a cell shows the whole canvas. A crop that is not square keeps its shape, and `--size` (default 900) is the longer side of a cell. The picture is drawn at that size from the artwork, so a larger size shows more real detail up to the resolution of the texture.
+- **Background.** `--background` takes a color name or a hex value and defaults to a teal that separates white and cream paint from the ground. Tears and paint that peeks out show there and not on white.
+- **Labels.** A strip above each cell names the pose, the take, the crop and the enlargement. It never covers the artwork.
+- **Grid.** `--grid 50` draws a thin line at every multiple of 50 canvas pixels and numbers it. Use the numbers as positions in a drawing module or a fitting module.
+- **Compare.** `--compare take-00` adds the same poses of another take in a second row with the same framing. If both folders have the same name, the labels add the parent folder, such as `after/take-02`. The two canvases need the same shape. A control the other take lacks, or a value beyond its range, is named in the label of that row and in a `Note:` line. A value beyond the range is drawn at the limit, and the label gives the number that is shown.
+
+The output file must be new. The command uses the same browser setting as review.
+
 ## Layer contract
 
 Use a front-facing portrait, waist-up or head-to-toe drawing. Every file has the same transparent canvas with its original margins. Paint each visible part once and fill in the regions that turning or blinking will uncover. L and R belong to the character, so eye_L is on your right.

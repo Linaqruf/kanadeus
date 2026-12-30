@@ -47,7 +47,11 @@ async function check(p, save, codec, scale = 1) {
     canvas.width = video.videoWidth
     canvas.height = video.videoHeight
     const ctx = canvas.getContext('2d')
-    ctx.drawImage(video, 0, 0)
+    // On a busy computer the seek can end before its frame is there. The canvas stays empty until then.
+    for (let tries = 0; tries < 600 && !ctx.getImageData(0, 0, 1, 1).data[3]; tries++) {
+      await new Promise(requestAnimationFrame)
+      ctx.drawImage(video, 0, 0)
+    }
     const at = (x) => Array.from(ctx.getImageData(x * scale, 300 * scale, 1, 1).data.slice(0, 3))
     // At rest the shape covers 90 to 422. Here it has moved 80 to the right.
     return { size: [canvas.width, canvas.height], duration: video.duration, before: at(150), inside: at(190), after: at(490) }

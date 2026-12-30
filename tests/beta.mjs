@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { checkPose } from './pose.mjs'
 import { pathToFileURL } from 'node:url'
 import { execFile, spawnSync } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -91,6 +92,7 @@ assert.ok(offline['tools/watch.mjs'] && offline['tools/travel.mjs'])
 assert.equal(JSON.parse(offline['package-lock.json']).name, JSON.parse(offline['package.json']).name)
 console.log('PASS · public package, lesson media and matching commission tools')
 const library = fs.mkdtempSync(path.join(path.dirname(root), 'beta-qa-'))
+await checkPose(offline, library)
 console.log(library)
 await checkStorage(library)
 if (process.platform === 'win32' && !linux) {
@@ -426,7 +428,16 @@ async function visit(p, compact) {
         )
       )
     )
-    await p.screenshot({ path: path.join(library, (compact ? 'compact-' : '') + name + '.png') })
+    const file = path.join(library, (compact ? 'compact-' : '') + name + '.png')
+    // A browser that has just started sometimes has no picture yet. Try only that error again.
+    for (let tries = 1; ; tries++)
+      try {
+        await p.screenshot({ path: file })
+        break
+      } catch (e) {
+        if (tries === 3 || !e.message.includes('Unable to capture screenshot')) throw e
+        await delay(500)
+      }
   }
   const go = () => p.click('#lesson .advance')
   await shot('start')
