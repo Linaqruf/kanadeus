@@ -49,7 +49,7 @@ function strays() {
     g = canvas.getContext('2d')
   g.fillStyle = '#fcd4bc'
   g.fillRect(230, 90, 30, 30)
-  g.fillRect(30, 170, 30, 30)
+  g.fillRect(30, 170, 30, 50)
   return canvas
 }
 // A plain mark with paint up to every edge of its box, drawn on the face.
@@ -146,7 +146,7 @@ export async function checkClippedPaint(kit, folder) {
   assert.ok(found.samples > 300 && found.share > 2, `The face loses ${found.samples} samples, ${found.share} %`)
   assert.ok(found.at.length >= 1 && found.at.length <= 3)
   const [p] = found.at
-  assert.ok(p.x > 30 && p.x < 60 && p.y > 170 && p.y < 200, 'The first position lies on the lost stroke: ' + JSON.stringify(p))
+  assert.ok(p.x > 30 && p.x < 60 && p.y > 170 && p.y < 220, 'The first position lies on the lost stroke: ' + JSON.stringify(p))
   const lines = one.stdout.split(/\r?\n/).filter((s) => s.startsWith('face loses '))
   assert.equal(lines.length, 1, 'One plain line for the layer')
   assert.equal(lines[0], clippedLine(found))
