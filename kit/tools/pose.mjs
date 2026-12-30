@@ -42,6 +42,12 @@ function readTake(dir) {
 const takes = [readTake(take)]
 if (opts.compare) takes.push(readTake(opts.compare))
 const [main, other] = takes
+// Two takes often have the same folder name. Add parent folders until the labels differ.
+const paths = takes.map(({ dir }) => path.resolve(dir).split(path.sep).filter(Boolean)),
+  names = (depth) => paths.map((parts) => parts.slice(-depth).join('/'))
+let depth = 1
+if (other && paths[0].join('/') !== paths[1].join('/')) while (names(depth)[0] === names(depth)[1]) depth++
+names(depth).forEach((name, i) => (takes[i].name = name))
 
 const size = opts.size === undefined ? 900 : Number(opts.size)
 if (!Number.isInteger(size) || size < 64 || size > 4096) throw Error('--size is the longer side of a cell in pixels, a whole number from 64 to 4096.')
@@ -171,7 +177,7 @@ try {
       const s = key ? scaleTo : 1
       const own = c.map((v) => v * s)
       // The player pins a value to the range of the take it draws, so say what is really shown.
-      const name = path.basename(path.resolve(t.dir)),
+      const { name } = t,
         missing = []
       for (const [id, value] of Object.entries(p.values)) {
         const short = id.replace(/^Param/, ''),

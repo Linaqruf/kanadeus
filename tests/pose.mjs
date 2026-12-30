@@ -211,6 +211,25 @@ export async function checkPose(kit, folder) {
   assert.ok(Math.abs((await writing('take-short5', 1)) - (await writing('take-short5', 0))) < 0.15 * (await writing('take-short5', 0)), 'No note when the value is reached')
   assert.ok((await writing('take-b30', 1)) > 1.3 * (await writing('take-b30', 0)), 'The sheet says what the older take lacks')
 
+  // Takes with the same folder name are told apart by their parent folders, as far up as needed.
+  for (const dir of ['after/take-02', 'before/take-02', 'x/same/take-02', 'y/same/take-02']) fs.cpSync(path.join(cwd, 'take-b'), path.join(cwd, dir), { recursive: true })
+  const strips = async (name, take, old) => {
+    await pose(take, name + '.png', '--compare', old, '--size', '300')
+    const sheet = await decode(path.join(cwd, name + '.png')),
+      row = (top) => sheet.data.slice(4 * sheet.width * top, 4 * sheet.width * (top + BAND))
+    return [row(MARGIN), row(MARGIN + BAND + 300 + MARGIN)].map((strip) => Buffer.from(strip))
+  }
+  const [after, before] = await strips('apart', 'after/take-02', 'before/take-02')
+  assert.ok(!after.equals(before), 'Both rows have the same label')
+  const [first, again2] = await strips('itself', 'take-b', 'take-b')
+  assert.ok(first.equals(again2), 'The labels differ only by the name of the take')
+  const wide30 = (dir, folder) => {
+    fs.cpSync(path.join(cwd, 'take-wide'), path.join(cwd, dir), { recursive: true })
+    return pose(dir, dir.replaceAll('/', '-') + '.png', '--compare', folder, '--pose', 'Reach=30', '--size', '100')
+  }
+  assert.match((await wide30('new/take-02', 'before/take-02')).stdout, /Note: before\/take-02 has no Reach\.\r?\n/)
+  assert.match((await wide30('z/same/take-02', 'y/same/take-02')).stdout, /Note: y\/same\/take-02 has no Reach\.\r?\n/)
+
   // Errors name what to change.
   await refuses(/Unknown control AngleXX\. Closest: AngleX, /, 'take-a', 'bad.png', '--pose', 'AngleXX=3')
   await refuses(/AngleZ=31 is outside the range of AngleZ, -30 to 30/, 'take-a', 'bad.png', '--pose', 'AngleZ=31')

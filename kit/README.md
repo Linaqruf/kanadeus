@@ -65,7 +65,7 @@ npm run pose -- take-01 face-01.png --crop 520,120,360,300 --size 1200 --compare
 - **Background.** `--background` takes a color name or a hex value and defaults to a teal that separates white and cream paint from the ground. Tears and paint that peeks out show there and not on white.
 - **Labels.** A strip above each cell names the pose, the take, the crop and the enlargement. It never covers the artwork.
 - **Grid.** `--grid 50` draws a thin line at every multiple of 50 canvas pixels and numbers it. Use the numbers as positions in a drawing module or a fitting module.
-- **Compare.** `--compare take-00` adds the same poses of another take in a second row with the same framing. The two canvases need the same shape. A control the other take lacks, or a value beyond its range, is named in the label of that row and in a `Note:` line. A value beyond the range is drawn at the limit, and the label gives the number that is shown.
+- **Compare.** `--compare take-00` adds the same poses of another take in a second row with the same framing. If both folders have the same name, the labels add the parent folder, such as `after/take-02`. The two canvases need the same shape. A control the other take lacks, or a value beyond its range, is named in the label of that row and in a `Note:` line. A value beyond the range is drawn at the limit, and the label gives the number that is shown.
 
 The output file must be new. The command uses the same browser setting as review.
 
