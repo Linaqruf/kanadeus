@@ -110,5 +110,11 @@ export async function checkOneEar(kit, folder) {
     assert.ok(Math.abs(box.x + box.w / 2 - 150) <= 1, 'The head turns about its own middle, not about head and ear')
     assert.ok(box.x <= ear && box.x + box.w >= ear + 42, 'The ear stays on the layer')
   }
+  // A bit of paint that sticks out of the other cheek is no second ear. The head keeps its middle there too.
+  const tip = head(right)
+  tip.getContext('2d').fillRect(78, 132, 16, 14)
+  const cheek = await build('tip', tip),
+    lost = uncovered(cheek.rig, tip)
+  assert.ok(lost <= allowed, `The mesh cuts ${lost} samples off a head with one ear and a tip on the other cheek`)
   console.log('PASS · a head with one visible ear keeps its whole jaw')
 }
