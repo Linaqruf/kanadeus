@@ -171,6 +171,10 @@ for (const [name, item] of Object.entries(info?.turn?.hairSide || {})) {
         ' px.'
     )
 }
+if (info?.plan?.requested?.turn && info.turn?.clamped.includes('eyeShift'))
+  report.flags.push(
+    'Only ' + Math.round(100 * info.plan.effective['turn.amount']) + ' % of the head turn in rigPlan is left. README.md names the usual cause.'
+  )
 try {
   const page = await browser.newPage({ viewport: { width: 1536, height: 1536 }, deviceScaleFactor: 1 })
   page.on('pageerror', (e) => report.flags.push(e.message))

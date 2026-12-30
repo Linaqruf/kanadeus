@@ -69,13 +69,23 @@ export async function checkRotation(offline, library) {
   // The far eye gets narrower than on the sliding head.
   const eye = (model) => travel(model, 'eye_L', { ParamAngleX: 30 }).width / travel(model, 'eye_R', { ParamAngleX: 30 }).width
   assert.ok(eye(solid) < eye(flat) - 0.03, `The head turns as a solid form: ${eye(solid)} against ${eye(flat)}`)
-  // Without room beside the eyes Iki shrinks the turn. The guide sends the artist to these two fields.
-  const solved = (name) => JSON.parse(fs.readFileSync(path.join(cwd, 'take-' + name, 'inspection.json'), 'utf8')).turn
+  // Without room beside the eyes Iki shrinks the turn. The guide sends the artist to these fields and to the review.
+  const read = (...file) => JSON.parse(fs.readFileSync(path.join(cwd, ...file), 'utf8'))
+  const solved = (name) => {
+    const { turn, plan } = read('take-' + name, 'inspection.json')
+    return { ...turn, left: plan.effective['turn.amount'] }
+  }
   await Promise.all([build('near', plan(full) + spread(8)), build('tight', plan(full) + spread(7))])
   const [free, near, tight] = ['solid', 'near', 'tight'].map(solved)
-  assert.ok(!free.clamped.length && !near.clamped.length)
+  assert.ok(!free.clamped.length && !near.clamped.length && near.left === 1)
   assert.deepEqual(tight.clamped, ['eyeShift'], 'A turn that was cut down has to be named')
-  assert.ok(tight.achieved.eyeShift < 0.6 * near.achieved.eyeShift, `One pixel cuts the turn down: ${near.achieved.eyeShift} and ${tight.achieved.eyeShift}`)
+  assert.ok(tight.left < 0.6 && tight.achieved.eyeShift < 0.6 * near.achieved.eyeShift, `One pixel cuts the turn down to ${tight.left}`)
+  await run(process.execPath, ['tools/review.mjs', 'take-tight', 'check-tight'], { cwd })
+  const flag = read('check-tight', 'report.json').flags.filter((s) => s.includes('head turn in rigPlan'))
+  assert.deepEqual(flag, [`Only ${Math.round(100 * tight.left)} % of the head turn in rigPlan is left. README.md names the usual cause.`])
+  // With hardly any room the head would stand still. The same drawing builds without the plan.
+  await assert.rejects(build('stuck', plan(full) + spread(3)), /rigPlan\.turn leaves the head almost still, with \d % of its turn/)
+  await build('slides', spread(3))
   // At rest nothing moves.
   for (const p of flat.parts) {
     const a = landParts(flat, {}, [p.id]).get(p.id),

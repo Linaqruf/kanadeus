@@ -563,6 +563,14 @@ function exportModel(measure, details, crops, width, height, makeCanvas, options
       onRigPlanResolved: (r) => (reports.plan = r),
     }
   )
+  // Iki shrinks a turn until the far eye stays on the painted face. Without room there nothing of it is left.
+  const left = reports.plan.effective['turn.amount']
+  if (options.rigPlan?.turn && reports.turn?.clamped.includes('eyeShift') && left < 0.1)
+    throw Error(
+      'rigPlan.turn leaves the head almost still, with ' +
+        Math.round(100 * left) +
+        ' % of its turn. An eye usually reaches the side of the painted face then. Continue the face paint outward behind the side hair, or leave out turn and nod.'
+    )
   checkBudget(raw.parts.length + details.length)
   if (details.length) {
     const added = details.map((detail) => detailPart(raw, detail, { width, height }))
