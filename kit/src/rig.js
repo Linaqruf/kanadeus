@@ -488,6 +488,7 @@ export function layerReader(names, makeCanvas, options = {}) {
       ? extras.add({ role: 'body', fileName, rgba: pixels })
       : measure.add({ role, fileName, rgba: pixels })
     if (!measured) throw Error(fileName + ' has no usable paint.')
+    if (role === 'face') centerHead(measured, pixels, width)
     if (anchor) layer.bbox = measured.bbox
     const { x, y, w, h } = measured.bbox
     area += (w + 3) * (h + 3)
@@ -520,6 +521,36 @@ export function layerReader(names, makeCanvas, options = {}) {
     return exportModel(measure, details, crops, width, height, makeCanvas, options)
   }
   return { add, finish }
+}
+// The layer generator takes the middle of the face layer for the middle of the head and reads every row as equally wide
+// on both sides. With one visible ear that middle moves toward the ear, and the mesh cuts off jaw and temple on the
+// other side. Take the middle of the typical row instead, and widen the box until it is centered there.
+function centerHead(face, pixels, width) {
+  const { x, y, w, h } = face.bbox,
+    rows = []
+  for (let r = 0; r < h; r++) {
+    let left = x,
+      right = x + w - 1
+    while (left <= right && pixels[((y + r) * width + left) * 4 + 3] < 128) left++
+    while (right > left && pixels[((y + r) * width + right) * 4 + 3] < 128) right--
+    rows.push(left <= right ? [left, right + 1] : null)
+  }
+  const middles = rows.flatMap((row) => (row ? [(row[0] + row[1]) / 2] : [])).sort((a, b) => a - b)
+  if (!middles.length || !face.rowHalfWidths) return
+  const reach = (center) => rows.map((row) => (row ? Math.max(center - row[0], row[1] - center) : 0)),
+    margin = 3 + 0.1 * Math.max(...face.rowHalfWidths)
+  // The generator adds this margin around its mesh. Within it nothing is cut, so leave such a layer as it is.
+  if (reach(x + w / 2).every((v, r) => v <= face.rowHalfWidths[r] + margin)) return
+  const middle = middles[middles.length >> 1],
+    half = Math.min(Math.ceil(Math.max(middle - x, x + w - middle)), Math.floor(Math.min(middle, width - middle)))
+  const from = Math.min(x, Math.floor(middle - half)),
+    to = Math.max(x + w, Math.ceil(middle + half))
+  // One entry per column of the box, -1 where nothing is painted.
+  if (face.jawRows)
+    face.jawRows = [...Array(x - from).fill(-1), ...face.jawRows, ...Array(to - x - w).fill(-1)]
+  face.bbox = { x: from, y, w: to - from, h }
+  face.cropW = to - from
+  face.rowHalfWidths = reach((from + to) / 2).map((v) => Math.min(v, (to - from) / 2))
 }
 export function assemble(images, makeCanvas, options = {}) {
   const reader = layerReader(Object.keys(images), makeCanvas, options)

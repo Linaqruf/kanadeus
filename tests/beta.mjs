@@ -14,6 +14,7 @@ import { checkReach } from './reach.mjs'
 import { initial, orderFrom, bundle, digest } from '../src/project.js'
 import { checkCompare } from './compare.mjs'
 import { chromium } from 'playwright-core'
+import { checkOneEar } from './jaw.mjs'
 import { checkNotes } from './notes.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import { checkVideo } from './video.mjs'
@@ -1519,4 +1520,5 @@ async function checkMotionReview(painting, layers, model) {
   await tabs.close()
   console.log('PASS · stale tabs cannot silently finish or reopen a rig')
   console.log('PASS · guided motion review, specialist routing, approval and final delivery')
+  await checkOneEar(offline, library)
 }
