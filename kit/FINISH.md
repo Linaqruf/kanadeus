@@ -239,6 +239,15 @@ Sheet 14 replays a standard turn with solver outputs off and on, independent of 
 
 On **27-joins**, each three-row block shows the nine everyday poses in the center and stress poses on the outer edges. Check where the neck meets the jaw and shirt, hair meets its roots, sleeves meet hands and accessories meet their supports. Watch a reversal and the return at 1× with physics on. Pause at the worst frame. Compare physics off to distinguish a drifting attachment from a missing underlayer. Record the join, time or pose, cause and retest. Show the same frame after repairs. A sheet or a clean mesh report alone cannot certify contact.
 
+**28-gaps** appears when the background shows through the character. The review looks for clear areas inside the figure in every test pose and in all 101 samples of the scene. It names the two parts beside each gap and shows the worst moment, in the scene if there is one. Read `report.gaps` for all times and poses. Each one was checked on its own, so a seam that is closed again is not listed for that moment. Openings that were already drawn at rest stay out, also when they travel with the head or lie right beside a tear. Of the gaps that remain, the review looks at 24 in one frame. If there are more, a flag says how many were left out and `report.gapLimit` holds the counts. Look for those on 10-depth and 15-travel.
+
+- Continue the lower layer behind the upper one, starting where the sheet marks the gap. Stop before a free tip, or the new paint peeks out beside it. For an original-pixel job add this to the layer's `hidden` paint.
+- If one strand was cut into two layers, give its samples to one owner or let the pieces move together with `joins` or `follow`.
+- At the picture edge, a cropped body has swayed off the frame. Reduce that sway or paint past the edge on a wider canvas.
+- An arm that lifts off the waist or a lock that swings free opens a real space. Note it and leave it.
+
+A slit that runs out to the background at one end is not reported, and neither is a wrong layer showing through. Look for both on 10-depth and 15-travel.
+
 * **Turn.** Cover the eyes and compare left, center and right on 15-travel. Track the cheek, hairline, headwear, fasteners and outer hair as connected surfaces at the everyday angles. Check a diagonal with the eyes restored. Avoid moving a feature farther just to increase the angle.
 * **Speech.** Sheet 25-speech samples the opening peaks and the valley between nearby jaw beats in the saved first scene. A single peak gets its own strip. Compare the actual width, corners and cavity against the intended syllables. Ask a new viewer what the character meant before showing the script. Preserve the neutral mouth.
 * **Smile.** Compare the moving blink on 24-blink with the smiling hold and reopening on 26-smile. Use the lid values to tell an opening iris from a leak during closure. Check an isolated blink before attributing a simultaneous mouth key to the eyelids. Sheets 25 and 26 appear only for detected events in an authored rehearsal. The times and controls are in report.actingWindows.
